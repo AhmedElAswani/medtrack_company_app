@@ -21,6 +21,8 @@ class CustomerController extends ChangeNotifier {
   String get query => _query;
   DirectoryFilter get filter => _filter;
   int get currentPage => _currentPage;
+  List<CustomerRecord> get assignableRecords =>
+      _records.where((record) => !record.archived).toList(growable: false);
 
   List<CustomerRecord> get filteredRecords {
     final normalizedQuery = _query.trim().toLowerCase();

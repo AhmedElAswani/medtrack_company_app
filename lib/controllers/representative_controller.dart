@@ -21,6 +21,8 @@ class RepresentativeController extends ChangeNotifier {
   String get query => _query;
   DirectoryFilter get filter => _filter;
   int get currentPage => _currentPage;
+  List<RepresentativeRecord> get assignableRecords =>
+      _records.where((record) => !record.archived).toList(growable: false);
 
   List<RepresentativeRecord> get filteredRecords {
     final normalizedQuery = _query.trim().toLowerCase();

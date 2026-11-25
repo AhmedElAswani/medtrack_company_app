@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../controllers/customer_controller.dart';
 import '../../controllers/navigation_controller.dart';
 import '../../controllers/representative_controller.dart';
+import '../../controllers/task_controller.dart';
 import '../../models/app_section.dart';
 import '../../models/customer_record.dart';
 import '../../models/representative_record.dart';
@@ -16,6 +17,7 @@ import '../screens/representative_details_screen.dart';
 import '../screens/representative_form_dialog.dart';
 import '../screens/representatives_screen.dart';
 import '../screens/section_placeholder_screen.dart';
+import '../screens/tasks_screen.dart';
 import 'medtrack_brand.dart';
 
 class CompanyAppShell extends StatefulWidget {
@@ -31,6 +33,7 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
   late final NavigationController _navigationController;
   late final RepresentativeController _representativeController;
   late final CustomerController _customerController;
+  late final TaskController _taskController;
 
   @override
   void initState() {
@@ -38,6 +41,7 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _navigationController = NavigationController();
     _representativeController = RepresentativeController();
     _customerController = CustomerController();
+    _taskController = TaskController();
   }
 
   @override
@@ -45,6 +49,7 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _navigationController.dispose();
     _representativeController.dispose();
     _customerController.dispose();
+    _taskController.dispose();
     super.dispose();
   }
 
@@ -164,6 +169,11 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
       ),
       AppSection.representativeDetails => _buildRepresentativeDetails(),
       AppSection.customerDetails => _buildCustomerDetails(),
+      AppSection.tasks => TasksScreen(
+        controller: _taskController,
+        customerController: _customerController,
+        representativeController: _representativeController,
+      ),
       _ => SectionPlaceholderScreen(section: section),
     };
   }

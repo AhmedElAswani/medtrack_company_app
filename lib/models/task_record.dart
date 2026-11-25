@@ -1,0 +1,64 @@
+enum TaskStatus { pending, overdue, completed }
+
+enum TaskFilter { all, pending, overdue, completed }
+
+class TaskRecord {
+  const TaskRecord({
+    required this.id,
+    required this.customerName,
+    required this.representativeName,
+    required this.medicine,
+    required this.dueDate,
+    this.isCompleted = false,
+    this.archived = false,
+  });
+
+  final String id;
+  final String customerName;
+  final String representativeName;
+  final String medicine;
+  final DateTime dueDate;
+  final bool isCompleted;
+  final bool archived;
+
+  TaskStatus get status {
+    if (isCompleted) {
+      return TaskStatus.completed;
+    }
+    final today = DateTime.now();
+    final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
+    final currentDay = DateTime(today.year, today.month, today.day);
+    return dueDay.isBefore(currentDay)
+        ? TaskStatus.overdue
+        : TaskStatus.pending;
+  }
+
+  TaskRecord copyWith({
+    String? id,
+    String? customerName,
+    String? representativeName,
+    String? medicine,
+    DateTime? dueDate,
+    bool? isCompleted,
+    bool? archived,
+  }) {
+    return TaskRecord(
+      id: id ?? this.id,
+      customerName: customerName ?? this.customerName,
+      representativeName: representativeName ?? this.representativeName,
+      medicine: medicine ?? this.medicine,
+      dueDate: dueDate ?? this.dueDate,
+      isCompleted: isCompleted ?? this.isCompleted,
+      archived: archived ?? this.archived,
+    );
+  }
+}
+
+extension TaskFilterLabel on TaskFilter {
+  String get label => switch (this) {
+    TaskFilter.all => 'All',
+    TaskFilter.pending => 'Pending',
+    TaskFilter.overdue => 'Overdue',
+    TaskFilter.completed => 'Completed',
+  };
+}
