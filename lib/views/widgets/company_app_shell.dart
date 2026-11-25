@@ -1,10 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../controllers/customer_controller.dart';
 import '../../controllers/navigation_controller.dart';
+import '../../controllers/representative_controller.dart';
 import '../../models/app_section.dart';
+import '../../models/customer_record.dart';
+import '../../models/representative_record.dart';
 import '../../theme/app_colors.dart';
+import '../screens/customer_details_screen.dart';
+import '../screens/customer_form_dialog.dart';
+import '../screens/customers_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/more_screen.dart';
+import '../screens/representative_details_screen.dart';
+import '../screens/representative_form_dialog.dart';
+import '../screens/representatives_screen.dart';
 import '../screens/section_placeholder_screen.dart';
 import 'medtrack_brand.dart';
 
@@ -19,16 +29,22 @@ class CompanyAppShell extends StatefulWidget {
 
 class _CompanyAppShellState extends State<CompanyAppShell> {
   late final NavigationController _navigationController;
+  late final RepresentativeController _representativeController;
+  late final CustomerController _customerController;
 
   @override
   void initState() {
     super.initState();
     _navigationController = NavigationController();
+    _representativeController = RepresentativeController();
+    _customerController = CustomerController();
   }
 
   @override
   void dispose() {
     _navigationController.dispose();
+    _representativeController.dispose();
+    _customerController.dispose();
     super.dispose();
   }
 
@@ -45,15 +61,7 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: section == AppSection.dashboard
-                  ? DashboardScreen(
-                      onNavigate: _navigationController.selectSection,
-                    )
-                  : section == AppSection.more
-                  ? MoreScreen(
-                      onSelectSection: _navigationController.selectSection,
-                    )
-                  : SectionPlaceholderScreen(section: section),
+              child: _buildSectionContent(section),
             ),
           ),
           bottomNavigationBar: DecoratedBox(
@@ -126,8 +134,8 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
 
     return AppBar(
       leading: IconButton(
-        tooltip: 'Back to dashboard',
-        onPressed: _navigationController.returnToDashboard,
+        tooltip: _backTooltip(section),
+        onPressed: _backAction(section),
         icon: const Icon(Icons.arrow_back_rounded),
       ),
       title: Text(section.label),
@@ -136,6 +144,152 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
         child: Divider(height: 1, thickness: 1),
       ),
     );
+  }
+
+  Widget _buildSectionContent(AppSection section) {
+    return switch (section) {
+      AppSection.dashboard => DashboardScreen(
+        onNavigate: _navigationController.selectSection,
+      ),
+      AppSection.more => MoreScreen(
+        onSelectSection: _navigationController.selectSection,
+      ),
+      AppSection.representatives => RepresentativesScreen(
+        controller: _representativeController,
+        onOpenDetails: _navigationController.openRepresentative,
+      ),
+      AppSection.customers => CustomersScreen(
+        controller: _customerController,
+        onOpenDetails: _navigationController.openCustomer,
+      ),
+      AppSection.representativeDetails => _buildRepresentativeDetails(),
+      AppSection.customerDetails => _buildCustomerDetails(),
+      _ => SectionPlaceholderScreen(section: section),
+    };
+  }
+
+  Widget _buildRepresentativeDetails() {
+    final record = _navigationController.selectedRepresentative;
+    if (record == null) {
+      throw StateError('Representative details opened without a selection.');
+    }
+    return RepresentativeDetailsScreen(
+      record: record,
+      onEdit: () => _editRepresentative(record),
+      onArchive: () => _archiveRepresentative(record),
+    );
+  }
+
+  Widget _buildCustomerDetails() {
+    final record = _navigationController.selectedCustomer;
+    if (record == null) {
+      throw StateError('Customer details opened without a selection.');
+    }
+    return CustomerDetailsScreen(
+      record: record,
+      onEdit: () => _editCustomer(record),
+      onArchive: () => _archiveCustomer(record),
+    );
+  }
+
+  VoidCallback _backAction(AppSection section) {
+    return switch (section) {
+      AppSection.representativeDetails =>
+        _navigationController.returnToRepresentatives,
+      AppSection.customerDetails => _navigationController.returnToCustomers,
+      _ => _navigationController.returnToDashboard,
+    };
+  }
+
+  String _backTooltip(AppSection section) {
+    return switch (section) {
+      AppSection.representativeDetails => 'Back to representatives',
+      AppSection.customerDetails => 'Back to customers',
+      _ => 'Back to dashboard',
+    };
+  }
+
+  Future<void> _editRepresentative(RepresentativeRecord record) async {
+    final updated = await showDialog<RepresentativeRecord>(
+      context: context,
+      builder: (_) => RepresentativeFormDialog(initialRecord: record),
+    );
+    if (updated == null || !mounted) {
+      return;
+    }
+    _representativeController.update(updated);
+    _navigationController.openRepresentative(updated);
+    _showMessage('Representative details updated.');
+  }
+
+  Future<void> _archiveRepresentative(RepresentativeRecord record) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Archive representative?'),
+        content: Text('${record.name} will be removed from the active list.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Archive'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    _representativeController.archive(record.id);
+    _navigationController.returnToRepresentatives();
+    _showMessage('${record.name} archived.');
+  }
+
+  Future<void> _editCustomer(CustomerRecord record) async {
+    final updated = await showDialog<CustomerRecord>(
+      context: context,
+      builder: (_) => CustomerFormDialog(initialRecord: record),
+    );
+    if (updated == null || !mounted) {
+      return;
+    }
+    _customerController.update(updated);
+    _navigationController.openCustomer(updated);
+    _showMessage('Customer details updated.');
+  }
+
+  Future<void> _archiveCustomer(CustomerRecord record) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Archive customer?'),
+        content: Text('${record.name} will be removed from the customer list.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Archive'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    _customerController.archive(record.id);
+    _navigationController.returnToCustomers();
+    _showMessage('${record.name} archived.');
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   IconData _selectedIconFor(AppSection section) {

@@ -3,7 +3,13 @@ import 'package:material_ui/material_ui.dart';
 enum AppSection {
   dashboard('Dashboard', 'Dashboard', Icons.dashboard_outlined),
   representatives('Representatives', 'Reps', Icons.people_outline_rounded),
+  representativeDetails(
+    'Representatives',
+    'Reps',
+    Icons.person_outline_rounded,
+  ),
   customers('Customers', 'Customers', Icons.business_outlined),
+  customerDetails('Customers', 'Customers', Icons.business_outlined),
   reports('Reports', 'Reports', Icons.description_outlined),
   more('More', 'More', Icons.grid_view_rounded),
   tasks('Tasks Management', 'Tasks', Icons.assignment_outlined),
