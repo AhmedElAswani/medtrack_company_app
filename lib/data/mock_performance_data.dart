@@ -1,0 +1,34 @@
+import '../models/performance_entry.dart';
+import '../models/representative_record.dart';
+
+abstract final class MockPerformanceData {
+  static List<PerformanceEntry> generate(
+    List<RepresentativeRecord> representatives,
+  ) {
+    final today = DateTime.now();
+    final currentDay = DateTime(today.year, today.month, today.day);
+    return [
+      for (var week = 0; week < 8; week++)
+        for (var index = 0; index < representatives.length; index++)
+          _entry(representatives[index], index, week, currentDay),
+    ];
+  }
+
+  static PerformanceEntry _entry(
+    RepresentativeRecord representative,
+    int index,
+    int week,
+    DateTime currentDay,
+  ) {
+    final visits = 8 + ((representative.visits ~/ 10 + index + week) % 12);
+    final lateVisits = (index + week) % 3;
+    final ratingAdjustment = ((index + week) % 4) * 0.1;
+    return PerformanceEntry(
+      representativeName: representative.name,
+      date: currentDay.subtract(Duration(days: week * 7 + index % 4)),
+      visits: visits,
+      onTimeVisits: visits - lateVisits,
+      averageRating: (representative.rating - ratingAdjustment).clamp(0, 5),
+    );
+  }
+}

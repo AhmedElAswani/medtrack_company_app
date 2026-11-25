@@ -2,20 +2,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/customer_controller.dart';
 import '../../controllers/navigation_controller.dart';
+import '../../controllers/performance_controller.dart';
 import '../../controllers/representative_controller.dart';
+import '../../controllers/report_controller.dart';
 import '../../controllers/task_controller.dart';
 import '../../models/app_section.dart';
 import '../../models/customer_record.dart';
 import '../../models/representative_record.dart';
+import '../../data/mock_performance_data.dart';
 import '../../theme/app_colors.dart';
 import '../screens/customer_details_screen.dart';
 import '../screens/customer_form_dialog.dart';
 import '../screens/customers_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/more_screen.dart';
+import '../screens/performance_screen.dart';
 import '../screens/representative_details_screen.dart';
 import '../screens/representative_form_dialog.dart';
 import '../screens/representatives_screen.dart';
+import '../screens/reports_screen.dart';
 import '../screens/section_placeholder_screen.dart';
 import '../screens/tasks_screen.dart';
 import 'medtrack_brand.dart';
@@ -34,6 +39,8 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
   late final RepresentativeController _representativeController;
   late final CustomerController _customerController;
   late final TaskController _taskController;
+  late final ReportController _reportController;
+  late final PerformanceController _performanceController;
 
   @override
   void initState() {
@@ -42,6 +49,12 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _representativeController = RepresentativeController();
     _customerController = CustomerController();
     _taskController = TaskController();
+    _reportController = ReportController();
+    _performanceController = PerformanceController(
+      entries: MockPerformanceData.generate(
+        _representativeController.assignableRecords,
+      ),
+    );
   }
 
   @override
@@ -50,6 +63,8 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _representativeController.dispose();
     _customerController.dispose();
     _taskController.dispose();
+    _reportController.dispose();
+    _performanceController.dispose();
     super.dispose();
   }
 
@@ -173,6 +188,10 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
         controller: _taskController,
         customerController: _customerController,
         representativeController: _representativeController,
+      ),
+      AppSection.reports => ReportsScreen(controller: _reportController),
+      AppSection.performance => PerformanceScreen(
+        controller: _performanceController,
       ),
       _ => SectionPlaceholderScreen(section: section),
     };
