@@ -3,12 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../controllers/navigation_controller.dart';
 import '../../models/app_section.dart';
 import '../../theme/app_colors.dart';
+import '../screens/dashboard_screen.dart';
 import '../screens/more_screen.dart';
 import '../screens/section_placeholder_screen.dart';
 import 'medtrack_brand.dart';
 
 class CompanyAppShell extends StatefulWidget {
-  const CompanyAppShell({super.key});
+  const CompanyAppShell({super.key, this.onSignOut});
+
+  final VoidCallback? onSignOut;
 
   @override
   State<CompanyAppShell> createState() => _CompanyAppShellState();
@@ -42,7 +45,11 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: section == AppSection.more
+              child: section == AppSection.dashboard
+                  ? DashboardScreen(
+                      onNavigate: _navigationController.selectSection,
+                    )
+                  : section == AppSection.more
                   ? MoreScreen(
                       onSelectSection: _navigationController.selectSection,
                     )
