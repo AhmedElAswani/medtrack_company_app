@@ -53,6 +53,9 @@ class SettingsScreen extends StatelessWidget {
                   child: OutlinedButton.icon(
                     key: const ValueKey('edit-company-information'),
                     onPressed: () => _editCompanyInformation(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
                     icon: const Icon(Icons.edit_outlined, size: 17),
                     label: const Text('Edit Company Information'),
                   ),
@@ -131,7 +134,7 @@ class SettingsScreen extends StatelessWidget {
                     Icons.file_download_outlined,
                     color: AppColors.green,
                   ),
-                  title: const Text('Report Download Format'),
+                  title: const Text('Download Format'),
                   subtitle: Text(controller.reportFormat),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _selectOption(
@@ -309,11 +312,15 @@ class _SettingsSection extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: AppColors.green),
                 const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: AppColors.navy,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: AppColors.navy,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],

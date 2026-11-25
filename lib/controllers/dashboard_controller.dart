@@ -5,7 +5,7 @@ import '../models/dashboard_snapshot.dart';
 
 class DashboardController extends ChangeNotifier {
   DashboardController({DateTime? initialDate})
-    : _selectedDate = initialDate ?? DateTime(2025, 1, 15);
+    : _selectedDate = _dateOnly(initialDate ?? DateTime.now());
 
   final DashboardSnapshot snapshot = MockDashboardData.snapshot;
   DateTime _selectedDate;
@@ -21,4 +21,7 @@ class DashboardController extends ChangeNotifier {
     _selectedDate = DateTime(date.year, date.month, date.day);
     notifyListeners();
   }
+
+  static DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
 }

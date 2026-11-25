@@ -48,4 +48,42 @@ void main() {
 
     addTearDown(() => tester.binding.setSurfaceSize(null));
   });
+
+  testWidgets('all app sections fit narrow and wide desktop-sized windows', (
+    tester,
+  ) async {
+    for (final size in const [Size(360, 640), Size(1280, 720)]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CompanyAppShell(key: ValueKey('shell-${size.width}')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      for (final tab in ['representatives', 'customers', 'reports', 'more']) {
+        await tester.tap(find.byKey(ValueKey('tab-$tab')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'Tab: $tab at $size');
+      }
+
+      for (final section in [
+        'tasks',
+        'performance',
+        'notifications',
+        'settings',
+        'companyProfile',
+      ]) {
+        await tester.tap(find.byKey(ValueKey('more-$section')));
+        await tester.pumpAndSettle();
+        final exception = tester.takeException();
+        expect(exception, isNull, reason: 'Section: $section at $size');
+        await tester.tap(find.byKey(const ValueKey('tab-more')));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+  });
 }
