@@ -10,6 +10,7 @@ class DashboardMetricCard extends StatelessWidget {
     required this.icon,
     required this.tint,
     required this.iconColor,
+    this.compact = false,
   });
 
   final String label;
@@ -17,38 +18,45 @@ class DashboardMetricCard extends StatelessWidget {
   final IconData icon;
   final Color tint;
   final Color iconColor;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(compact ? 6 : 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: compact ? 22 : 32,
+              height: compact ? 22 : 32,
               decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-              child: Icon(icon, size: 17, color: iconColor),
+              child: Icon(icon, size: compact ? 13 : 17, color: iconColor),
             ),
-            const SizedBox(height: 7),
+            SizedBox(height: compact ? 5 : 7),
             Text(
               value,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: AppColors.navy,
-                fontWeight: FontWeight.w800,
-                height: 1,
-              ),
+              style:
+                  (compact
+                          ? Theme.of(context).textTheme.titleMedium
+                          : Theme.of(context).textTheme.titleLarge)
+                      ?.copyWith(
+                        color: AppColors.navy,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
+                      ),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: compact ? 3 : 4),
             Text(
               label,
-              maxLines: 1,
+              maxLines: compact ? 2 : 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: AppColors.secondaryText, fontSize: 10),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AppColors.secondaryText,
+                fontSize: compact ? 8 : 10,
+              ),
             ),
           ],
         ),
@@ -64,12 +72,14 @@ class DashboardStatusLegendRow extends StatelessWidget {
     required this.value,
     required this.percent,
     required this.color,
+    this.compact = false,
   });
 
   final String label;
   final int value;
   final int percent;
   final Color color;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -78,29 +88,38 @@ class DashboardStatusLegendRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 8,
-            height: 8,
+            width: compact ? 6 : 8,
+            height: compact ? 6 : 8,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 7),
+          SizedBox(width: compact ? 3 : 7),
           Expanded(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: AppColors.secondaryText),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AppColors.secondaryText,
+                fontSize: compact ? 7 : null,
+              ),
             ),
           ),
           Text(
             '$percent%',
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AppColors.navy, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: AppColors.navy,
+              fontSize: compact ? 7 : null,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const SizedBox(width: 5),
-          Text(
-            '($value)',
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AppColors.secondaryText),
-          ),
+          if (!compact) ...[
+            const SizedBox(width: 5),
+            Text(
+              '($value)',
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: AppColors.secondaryText),
+            ),
+          ],
         ],
       ),
     );
@@ -113,32 +132,64 @@ class DashboardQuickAction extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.compact = false,
+    this.vertical = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
+  final bool compact;
+  final bool vertical;
 
   @override
   Widget build(BuildContext context) {
+    final labelText = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: compact ? 9 : 11, fontWeight: FontWeight.w600),
+    );
+    final buttonStyle = OutlinedButton.styleFrom(
+      foregroundColor: AppColors.deepGreen,
+      backgroundColor: AppColors.paleMint,
+      side: BorderSide.none,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 4 : 9,
+        vertical: compact ? 8 : 11,
+      ),
+      visualDensity: VisualDensity.compact,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+    );
+
+    if (vertical) {
+      return OutlinedButton(
+        key: ValueKey(
+          'quick-action-${label.toLowerCase().replaceAll(' ', '-')}',
+        ),
+        onPressed: onPressed,
+        style: buttonStyle.copyWith(
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14),
+            const SizedBox(height: 2),
+            labelText,
+          ],
+        ),
+      );
+    }
+
     return OutlinedButton.icon(
       key: ValueKey('quick-action-${label.toLowerCase().replaceAll(' ', '-')}'),
       onPressed: onPressed,
-      icon: Icon(icon, size: 17),
-      label: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-      ),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.deepGreen,
-        backgroundColor: AppColors.paleMint,
-        side: BorderSide.none,
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 11),
-        visualDensity: VisualDensity.compact,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-      ),
+      icon: Icon(icon, size: compact ? 14 : 17),
+      label: labelText,
+      style: buttonStyle,
     );
   }
 }

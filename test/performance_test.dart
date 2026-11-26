@@ -1,10 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medtrack_company_app/controllers/performance_controller.dart';
+import 'package:medtrack_company_app/controllers/representative_controller.dart';
+import 'package:medtrack_company_app/data/mock_performance_data.dart';
 import 'package:medtrack_company_app/models/performance_entry.dart';
 import 'package:medtrack_company_app/views/widgets/company_app_shell.dart';
 
 void main() {
+  test(
+    'performance mock data totals reconcile with representative records',
+    () {
+      final representatives = RepresentativeController();
+      final entries = MockPerformanceData.generate(
+        representatives.assignableRecords,
+      );
+
+      for (final representative in representatives.assignableRecords) {
+        final visits = entries
+            .where((entry) => entry.representativeName == representative.name)
+            .fold(0, (total, entry) => total + entry.visits);
+        expect(visits, representative.visits);
+      }
+
+      representatives.dispose();
+    },
+  );
+
   testWidgets('performance dashboard shows team metrics and rankings', (
     tester,
   ) async {
@@ -32,6 +53,38 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -900));
     await tester.pumpAndSettle();
     expect(firstPerformer, findsOneWidget);
+  });
+
+  testWidgets('performance analytics reflect representative renames', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: CompanyAppShell()));
+    await tester.tap(find.byKey(const ValueKey('tab-representatives')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('representative-actions-rep-1')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('rep-name')),
+      'Ahmed Updated',
+    );
+    await tester.tap(find.byKey(const ValueKey('save-representative')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('tab-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('more-performance')));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('top-performer-Ahmed Updated')),
+      findsOneWidget,
+    );
   });
 
   test('performance metrics recalculate for the selected date range', () {

@@ -16,6 +16,7 @@ import '../../theme/app_colors.dart';
 import '../screens/customer_details_screen.dart';
 import '../screens/customer_form_dialog.dart';
 import '../screens/customers_screen.dart';
+import '../screens/company_profile_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/more_screen.dart';
 import '../screens/notifications_screen.dart';
@@ -25,7 +26,6 @@ import '../screens/representative_form_dialog.dart';
 import '../screens/representatives_screen.dart';
 import '../screens/reports_screen.dart';
 import '../screens/settings_screen.dart';
-import '../screens/section_placeholder_screen.dart';
 import '../screens/tasks_screen.dart';
 import 'medtrack_brand.dart';
 
@@ -54,19 +54,24 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _navigationController = NavigationController();
     _representativeController = RepresentativeController();
     _customerController = CustomerController();
-    _taskController = TaskController();
+    _taskController = TaskController(
+      customerController: _customerController,
+      representativeController: _representativeController,
+    );
     _reportController = ReportController();
     _performanceController = PerformanceController(
       entries: MockPerformanceData.generate(
         _representativeController.assignableRecords,
       ),
     );
+    _representativeController.addListener(_refreshPerformanceEntries);
     _notificationController = NotificationController();
     _settingsController = SettingsController();
   }
 
   @override
   void dispose() {
+    _representativeController.removeListener(_refreshPerformanceEntries);
     _navigationController.dispose();
     _representativeController.dispose();
     _customerController.dispose();
@@ -76,6 +81,12 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _notificationController.dispose();
     _settingsController.dispose();
     super.dispose();
+  }
+
+  void _refreshPerformanceEntries() {
+    _performanceController.replaceEntries(
+      MockPerformanceData.generate(_representativeController.assignableRecords),
+    );
   }
 
   @override
@@ -180,6 +191,10 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     return switch (section) {
       AppSection.dashboard => DashboardScreen(
         onNavigate: _navigationController.selectSection,
+        representativeController: _representativeController,
+        taskController: _taskController,
+        performanceController: _performanceController,
+        notificationController: _notificationController,
       ),
       AppSection.more => MoreScreen(
         onSelectSection: _navigationController.selectSection,
@@ -210,7 +225,9 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
         controller: _settingsController,
         onSignOut: widget.onSignOut,
       ),
-      _ => SectionPlaceholderScreen(section: section),
+      AppSection.companyProfile => CompanyProfileScreen(
+        controller: _settingsController,
+      ),
     };
   }
 

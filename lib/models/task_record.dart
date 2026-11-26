@@ -5,8 +5,8 @@ enum TaskFilter { all, pending, overdue, completed }
 class TaskRecord {
   const TaskRecord({
     required this.id,
-    required this.customerName,
-    required this.representativeName,
+    required this.customerId,
+    required this.representativeId,
     required this.medicine,
     required this.dueDate,
     this.isCompleted = false,
@@ -14,8 +14,8 @@ class TaskRecord {
   });
 
   final String id;
-  final String customerName;
-  final String representativeName;
+  final String customerId;
+  final String representativeId;
   final String medicine;
   final DateTime dueDate;
   final bool isCompleted;
@@ -35,8 +35,8 @@ class TaskRecord {
 
   TaskRecord copyWith({
     String? id,
-    String? customerName,
-    String? representativeName,
+    String? customerId,
+    String? representativeId,
     String? medicine,
     DateTime? dueDate,
     bool? isCompleted,
@@ -44,8 +44,8 @@ class TaskRecord {
   }) {
     return TaskRecord(
       id: id ?? this.id,
-      customerName: customerName ?? this.customerName,
-      representativeName: representativeName ?? this.representativeName,
+      customerId: customerId ?? this.customerId,
+      representativeId: representativeId ?? this.representativeId,
       medicine: medicine ?? this.medicine,
       dueDate: dueDate ?? this.dueDate,
       isCompleted: isCompleted ?? this.isCompleted,

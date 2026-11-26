@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/performance_entry.dart';
 import '../models/representative_record.dart';
 
@@ -20,8 +22,10 @@ abstract final class MockPerformanceData {
     int week,
     DateTime currentDay,
   ) {
-    final visits = 8 + ((representative.visits ~/ 10 + index + week) % 12);
-    final lateVisits = (index + week) % 3;
+    final weeklyVisits = representative.visits ~/ 8;
+    final remainingVisits = representative.visits % 8;
+    final visits = weeklyVisits + (week < remainingVisits ? 1 : 0);
+    final lateVisits = math.min(visits, (index + week) % 3);
     final ratingAdjustment = ((index + week) % 4) * 0.1;
     return PerformanceEntry(
       representativeName: representative.name,

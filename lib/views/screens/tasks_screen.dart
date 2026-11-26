@@ -93,6 +93,8 @@ class _TasksScreenState extends State<TasksScreen> {
               _TaskCard(
                 key: ValueKey('task-${task.id}'),
                 task: task,
+                customerName: _controller.customerName(task),
+                representativeName: _controller.representativeName(task),
                 onEdit: () => _editTask(task),
                 onToggleComplete: () => _toggleComplete(task),
                 onArchive: () => _archiveTask(task),
@@ -125,8 +127,8 @@ class _TasksScreenState extends State<TasksScreen> {
     final record = await showDialog<TaskRecord>(
       context: context,
       builder: (_) => TaskFormDialog(
-        customers: widget.customerController.assignableRecords,
-        representatives: widget.representativeController.assignableRecords,
+        customers: widget.customerController.records,
+        representatives: widget.representativeController.records,
       ),
     );
     if (record == null || !mounted) {
@@ -136,15 +138,17 @@ class _TasksScreenState extends State<TasksScreen> {
     _searchController.clear();
     _controller.setQuery('');
     _controller.setFilter(TaskFilter.all);
-    _showMessage('Task assigned to ${record.representativeName}.');
+    _showMessage(
+      'Task assigned to ${widget.representativeController.recordById(record.representativeId).name}.',
+    );
   }
 
   Future<void> _editTask(TaskRecord task) async {
     final updated = await showDialog<TaskRecord>(
       context: context,
       builder: (_) => TaskFormDialog(
-        customers: widget.customerController.assignableRecords,
-        representatives: widget.representativeController.assignableRecords,
+        customers: widget.customerController.records,
+        representatives: widget.representativeController.records,
         initialRecord: task,
       ),
     );
@@ -173,7 +177,7 @@ class _TasksScreenState extends State<TasksScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Archive task?'),
         content: Text(
-          '${task.medicine} for ${task.customerName} will be removed from the task list.',
+          '${task.medicine} for ${_controller.customerName(task)} will be removed from the task list.',
         ),
         actions: [
           TextButton(
@@ -239,12 +243,16 @@ class _TaskCard extends StatelessWidget {
   const _TaskCard({
     super.key,
     required this.task,
+    required this.customerName,
+    required this.representativeName,
     required this.onEdit,
     required this.onToggleComplete,
     required this.onArchive,
   });
 
   final TaskRecord task;
+  final String customerName;
+  final String representativeName;
   final VoidCallback onEdit;
   final VoidCallback onToggleComplete;
   final VoidCallback onArchive;
@@ -306,7 +314,7 @@ class _TaskCard extends StatelessWidget {
               ],
             ),
             Text(
-              task.customerName,
+              customerName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -325,7 +333,7 @@ class _TaskCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    task.representativeName,
+                    representativeName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: AppColors.navy, fontSize: 11),

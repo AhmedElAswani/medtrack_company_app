@@ -21,8 +21,18 @@ class RepresentativeController extends ChangeNotifier {
   String get query => _query;
   DirectoryFilter get filter => _filter;
   int get currentPage => _currentPage;
+  List<RepresentativeRecord> get records => List.unmodifiable(_records);
   List<RepresentativeRecord> get assignableRecords =>
       _records.where((record) => !record.archived).toList(growable: false);
+
+  RepresentativeRecord recordById(String id) {
+    for (final record in _records) {
+      if (record.id == id) {
+        return record;
+      }
+    }
+    throw StateError('Representative $id was not found.');
+  }
 
   List<RepresentativeRecord> get filteredRecords {
     final normalizedQuery = _query.trim().toLowerCase();

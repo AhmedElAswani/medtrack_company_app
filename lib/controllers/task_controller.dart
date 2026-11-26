@@ -2,15 +2,22 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'customer_controller.dart';
 import '../data/mock_tasks.dart';
 import '../models/task_record.dart';
+import 'representative_controller.dart';
 
 class TaskController extends ChangeNotifier {
-  TaskController({this.pageSize = 5})
-    : _records = List.of(MockTasks.records),
-      _nextId = MockTasks.records.length + 1;
+  TaskController({
+    required this.customerController,
+    required this.representativeController,
+    this.pageSize = 5,
+  }) : _records = List.of(MockTasks.records),
+       _nextId = MockTasks.records.length + 1;
 
   final int pageSize;
+  final CustomerController customerController;
+  final RepresentativeController representativeController;
   final List<TaskRecord> _records;
   int _nextId;
   String _query = '';
@@ -20,6 +27,14 @@ class TaskController extends ChangeNotifier {
   String get query => _query;
   TaskFilter get filter => _filter;
   int get currentPage => _currentPage;
+  List<TaskRecord> get records =>
+      _records.where((record) => !record.archived).toList(growable: false);
+
+  String customerName(TaskRecord record) =>
+      customerController.recordById(record.customerId).name;
+
+  String representativeName(TaskRecord record) =>
+      representativeController.recordById(record.representativeId).name;
 
   List<TaskRecord> get filteredRecords {
     final normalizedQuery = _query.trim().toLowerCase();
@@ -35,8 +50,8 @@ class TaskController extends ChangeNotifier {
             return true;
           }
           return [
-            record.customerName,
-            record.representativeName,
+            customerName(record),
+            representativeName(record),
             record.medicine,
           ].any((value) => value.toLowerCase().contains(normalizedQuery));
         })

@@ -79,6 +79,12 @@ void main() {
         await tester.pumpAndSettle();
         final exception = tester.takeException();
         expect(exception, isNull, reason: 'Section: $section at $size');
+        if (section == 'companyProfile') {
+          expect(
+            find.byKey(const ValueKey('section-companyProfile')),
+            findsOneWidget,
+          );
+        }
         await tester.tap(find.byKey(const ValueKey('tab-more')));
         await tester.pumpAndSettle();
       }

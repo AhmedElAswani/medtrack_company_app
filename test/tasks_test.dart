@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medtrack_company_app/controllers/customer_controller.dart';
+import 'package:medtrack_company_app/controllers/representative_controller.dart';
+import 'package:medtrack_company_app/controllers/task_controller.dart';
 import 'package:medtrack_company_app/views/widgets/company_app_shell.dart';
 
 Future<void> openTasks(WidgetTester tester) async {
@@ -11,6 +14,42 @@ Future<void> openTasks(WidgetTester tester) async {
 }
 
 void main() {
+  test('task assignments use stable IDs and resolve renamed records', () {
+    final customers = CustomerController();
+    final representatives = RepresentativeController();
+    final tasks = TaskController(
+      customerController: customers,
+      representativeController: representatives,
+    );
+    final task = tasks.records.first;
+
+    expect(task.customerId, 'customer-1');
+    expect(task.representativeId, 'rep-1');
+    expect(tasks.customerName(task), 'Cairo Medical Center');
+    expect(tasks.representativeName(task), 'Ahmed Mohamed');
+
+    customers.update(
+      customers.recordById(task.customerId).copyWith(name: 'Cairo Central'),
+    );
+    representatives.update(
+      representatives
+          .recordById(task.representativeId)
+          .copyWith(name: 'Ahmed Updated'),
+    );
+
+    expect(tasks.customerName(task), 'Cairo Central');
+    expect(tasks.representativeName(task), 'Ahmed Updated');
+    tasks.setQuery('Ahmed Updated');
+    expect(tasks.filteredRecords.map((record) => record.id), [
+      'task-1',
+      'task-8',
+    ]);
+
+    tasks.dispose();
+    representatives.dispose();
+    customers.dispose();
+  });
+
   testWidgets('tasks can be searched, filtered, and paged', (tester) async {
     await openTasks(tester);
 

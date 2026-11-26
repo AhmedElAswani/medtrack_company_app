@@ -16,6 +16,7 @@ class NotificationController extends ChangeNotifier {
 
   NotificationFilter get filter => _filter;
   int get currentPage => _currentPage;
+  List<CompanyNotification> get records => List.unmodifiable(_records);
   int get unreadCount => _records.where((record) => !record.isRead).length;
 
   List<CompanyNotification> get filteredRecords {

@@ -24,29 +24,35 @@ class TaskFormDialog extends StatefulWidget {
 class _TaskFormDialogState extends State<TaskFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _medicineController;
-  String? _customerName;
-  String? _representativeName;
+  String? _customerId;
+  String? _representativeId;
   late DateTime _dueDate;
 
   bool get _isEditing => widget.initialRecord != null;
 
-  List<String> get _customerNames => _includeCurrent(
-    widget.customers.map((record) => record.name),
-    widget.initialRecord?.customerName,
-  );
+  List<CustomerRecord> get _customerOptions => widget.customers
+      .where(
+        (record) =>
+            !record.archived || record.id == widget.initialRecord?.customerId,
+      )
+      .toList(growable: false);
 
-  List<String> get _representativeNames => _includeCurrent(
-    widget.representatives.map((record) => record.name),
-    widget.initialRecord?.representativeName,
-  );
+  List<RepresentativeRecord> get _representativeOptions => widget
+      .representatives
+      .where(
+        (record) =>
+            !record.archived ||
+            record.id == widget.initialRecord?.representativeId,
+      )
+      .toList(growable: false);
 
   @override
   void initState() {
     super.initState();
     final record = widget.initialRecord;
     _medicineController = TextEditingController(text: record?.medicine ?? '');
-    _customerName = record?.customerName;
-    _representativeName = record?.representativeName;
+    _customerId = record?.customerId;
+    _representativeId = record?.representativeId;
     _dueDate = record?.dueDate ?? DateTime.now().add(const Duration(days: 1));
   }
 
@@ -70,32 +76,38 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
               children: [
                 DropdownButtonFormField<String>(
                   key: const ValueKey('task-customer'),
-                  initialValue: _customerName,
+                  initialValue: _customerId,
                   decoration: const InputDecoration(
                     labelText: 'Customer',
                     prefixIcon: Icon(Icons.business_outlined),
                   ),
                   items: [
-                    for (final name in _customerNames)
-                      DropdownMenuItem(value: name, child: Text(name)),
+                    for (final customer in _customerOptions)
+                      DropdownMenuItem(
+                        value: customer.id,
+                        child: Text(customer.name),
+                      ),
                   ],
                   validator: _requiredSelection,
-                  onChanged: (value) => _customerName = value,
+                  onChanged: (value) => _customerId = value,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   key: const ValueKey('task-representative'),
-                  initialValue: _representativeName,
+                  initialValue: _representativeId,
                   decoration: const InputDecoration(
                     labelText: 'Representative',
                     prefixIcon: Icon(Icons.person_outline_rounded),
                   ),
                   items: [
-                    for (final name in _representativeNames)
-                      DropdownMenuItem(value: name, child: Text(name)),
+                    for (final representative in _representativeOptions)
+                      DropdownMenuItem(
+                        value: representative.id,
+                        child: Text(representative.name),
+                      ),
                   ],
                   validator: _requiredSelection,
-                  onChanged: (value) => _representativeName = value,
+                  onChanged: (value) => _representativeId = value,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -151,14 +163,6 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
     );
   }
 
-  List<String> _includeCurrent(Iterable<String> names, String? currentName) {
-    final values = names.toSet().toList(growable: true);
-    if (currentName != null && !values.contains(currentName)) {
-      values.add(currentName);
-    }
-    return values;
-  }
-
   String? _requiredText(String? value) {
     return (value ?? '').trim().isEmpty ? 'This field is required' : null;
   }
@@ -188,8 +192,8 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
       context,
       TaskRecord(
         id: record?.id ?? '',
-        customerName: _customerName!,
-        representativeName: _representativeName!,
+        customerId: _customerId!,
+        representativeId: _representativeId!,
         medicine: _medicineController.text.trim(),
         dueDate: _dueDate,
         isCompleted: record?.isCompleted ?? false,

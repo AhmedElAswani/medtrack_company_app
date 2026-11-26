@@ -14,12 +14,13 @@ class PerformanceController extends ChangeNotifier {
     _startDate = endDate.subtract(const Duration(days: 29));
   }
 
-  final List<PerformanceEntry> _entries;
+  List<PerformanceEntry> _entries;
   DateTime _startDate;
   DateTime _endDate;
 
   DateTime get startDate => _startDate;
   DateTime get endDate => _endDate;
+  List<PerformanceEntry> get entries => List.unmodifiable(_entries);
 
   List<PerformanceEntry> get filteredEntries {
     return _entries
@@ -33,6 +34,11 @@ class PerformanceController extends ChangeNotifier {
   int get totalVisits =>
       filteredEntries.fold(0, (total, entry) => total + entry.visits);
 
+  void replaceEntries(List<PerformanceEntry> entries) {
+    _entries = List.of(entries);
+    notifyListeners();
+  }
+
   int get onTimeRate {
     final visits = totalVisits;
     if (visits == 0) {
@@ -43,6 +49,19 @@ class PerformanceController extends ChangeNotifier {
       (total, entry) => total + entry.onTimeVisits,
     );
     return (onTime * 100 / visits).round();
+  }
+
+  int visitChangePercent(DateTime date) {
+    final end = _dateOnly(date);
+    final recentStart = end.subtract(const Duration(days: 6));
+    final previousEnd = recentStart.subtract(const Duration(days: 1));
+    final previousStart = previousEnd.subtract(const Duration(days: 6));
+    final recentVisits = _visitsBetween(recentStart, end);
+    final previousVisits = _visitsBetween(previousStart, previousEnd);
+    if (previousVisits == 0) {
+      return recentVisits == 0 ? 0 : 100;
+    }
+    return ((recentVisits - previousVisits) * 100 / previousVisits).round();
   }
 
   double get averageRating {
@@ -117,6 +136,15 @@ class PerformanceController extends ChangeNotifier {
     _startDate = start;
     _endDate = end;
     notifyListeners();
+  }
+
+  int _visitsBetween(DateTime startDate, DateTime endDate) {
+    return _entries
+        .where((entry) {
+          final date = _dateOnly(entry.date);
+          return !date.isBefore(startDate) && !date.isAfter(endDate);
+        })
+        .fold(0, (total, entry) => total + entry.visits);
   }
 
   static DateTime _dateOnly(DateTime date) =>

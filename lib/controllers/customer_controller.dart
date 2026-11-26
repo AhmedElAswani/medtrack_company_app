@@ -21,8 +21,18 @@ class CustomerController extends ChangeNotifier {
   String get query => _query;
   DirectoryFilter get filter => _filter;
   int get currentPage => _currentPage;
+  List<CustomerRecord> get records => List.unmodifiable(_records);
   List<CustomerRecord> get assignableRecords =>
       _records.where((record) => !record.archived).toList(growable: false);
+
+  CustomerRecord recordById(String id) {
+    for (final record in _records) {
+      if (record.id == id) {
+        return record;
+      }
+    }
+    throw StateError('Customer $id was not found.');
+  }
 
   List<CustomerRecord> get filteredRecords {
     final normalizedQuery = _query.trim().toLowerCase();

@@ -94,25 +94,27 @@ class TaskStatusDonut extends StatelessWidget {
     required this.completed,
     required this.pending,
     required this.overdue,
+    this.size = 112,
   });
 
   final int total;
   final int completed;
   final int pending;
   final int overdue;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: 'Task status chart, $total total tasks',
       child: SizedBox(
-        width: 112,
-        height: 112,
+        width: size,
+        height: size,
         child: Stack(
           alignment: Alignment.center,
           children: [
             CustomPaint(
-              size: const Size.square(112),
+              size: Size.square(size),
               painter: _TaskStatusPainter(
                 completed: completed,
                 pending: pending,
@@ -124,15 +126,21 @@ class TaskStatusDonut extends StatelessWidget {
               children: [
                 Text(
                   '$total',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: AppColors.navy,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style:
+                      (size < 72
+                              ? Theme.of(context).textTheme.titleSmall
+                              : Theme.of(context).textTheme.titleLarge)
+                          ?.copyWith(
+                            color: AppColors.navy,
+                            fontWeight: FontWeight.w800,
+                          ),
                 ),
                 Text(
                   'Total',
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(color: AppColors.secondaryText),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AppColors.secondaryText,
+                    fontSize: size < 72 ? 8 : null,
+                  ),
                 ),
               ],
             ),
