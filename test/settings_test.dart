@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medtrack_company_app/controllers/settings_controller.dart';
 import 'package:medtrack_company_app/views/widgets/company_app_shell.dart';
 
 Future<void> openSettings(
@@ -16,6 +17,14 @@ Future<void> openSettings(
 }
 
 void main() {
+  test('API-mode settings do not start with demo company details', () {
+    final controller = SettingsController(apiMode: true);
+    expect(controller.companyName, isEmpty);
+    expect(controller.contactEmail, isEmpty);
+    expect(controller.contactPhone, isEmpty);
+    controller.dispose();
+  });
+
   testWidgets('settings update company details and preferences', (
     tester,
   ) async {

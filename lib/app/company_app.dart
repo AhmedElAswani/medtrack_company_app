@@ -64,10 +64,10 @@ class _CompanyAppState extends State<CompanyApp> {
     try {
       final baseUrl = await ApiConfig.loadBaseUrl();
       _apiClient.setBaseUrl(baseUrl);
-      await _authenticationController.restoreSession();
     } catch (_) {
-      // The login screen remains usable if preferences or secure storage is unavailable.
+      _authenticationController.setInitializationError();
     }
+    await _authenticationController.restoreSession();
   }
 
   @override

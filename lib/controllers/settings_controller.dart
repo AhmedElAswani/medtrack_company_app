@@ -8,14 +8,16 @@ class SettingsController extends ChangeNotifier {
     this.apiMode = false,
     this.companyRepository,
     this.authRepository,
-  });
+  }) : _companyName = apiMode ? '' : 'ABC Pharma',
+       _contactEmail = apiMode ? '' : 'admin@abcpharma.com',
+       _contactPhone = apiMode ? '' : '+20 2 2345 6789';
 
   final bool apiMode;
   final CompanyRepository? companyRepository;
   final AuthRepository? authRepository;
-  String _companyName = 'ABC Pharma';
-  String _contactEmail = 'admin@abcpharma.com';
-  String _contactPhone = '+20 2 2345 6789';
+  String _companyName;
+  String _contactEmail;
+  String _contactPhone;
   String _language = 'English';
   String _reportFormat = 'PDF';
   bool _emailNotifications = true;

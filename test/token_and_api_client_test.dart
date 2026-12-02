@@ -1,8 +1,10 @@
-import 'dart:typed_data';
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medtrack_company_app/controllers/authentication_controller.dart';
 import 'package:medtrack_company_app/services/api_client.dart';
 import 'package:medtrack_company_app/services/token_storage.dart';
 import 'package:medtrack_company_app/models/auth_session.dart';
@@ -32,9 +34,10 @@ class MemorySecureStore implements SecureKeyValueStore {
 }
 
 class QueueAdapter implements HttpClientAdapter {
-  QueueAdapter(this.responses);
+  QueueAdapter(this.responses, {this.beforeResponse});
 
   final List<ResponseBody> responses;
+  final Future<void> Function(RequestOptions options)? beforeResponse;
   final List<RequestOptions> requests = [];
 
   @override
@@ -44,6 +47,7 @@ class QueueAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    await beforeResponse?.call(options);
     if (responses.isEmpty) {
       return ResponseBody.fromString(
         '{"message":"Unexpected request"}',
@@ -58,6 +62,17 @@ class QueueAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+String jwtForSubject(String subject, String signature) {
+  return jwtForClaims({'sub': subject}, signature);
+}
+
+String jwtForClaims(Map<String, Object> claims, String signature) {
+  final payload = base64Url
+      .encode(utf8.encode(jsonEncode(claims)))
+      .replaceAll('=', '');
+  return 'header.$payload.$signature';
 }
 
 ResponseBody jsonResponse(int status, String body) {
@@ -99,6 +114,77 @@ void main() {
     });
     expect(adapter.requests.single.extra['skipAuth'], isTrue);
     expect(await storage.readRefreshToken(), 'refresh');
+  });
+
+  test('session restoration refreshes an expired access token', () async {
+    final expiredToken = jwtForClaims({
+      'sub': 'admin-1',
+      'exp':
+          DateTime.now()
+              .subtract(const Duration(minutes: 1))
+              .millisecondsSinceEpoch ~/
+          1000,
+    }, 'expired');
+    final freshToken = jwtForClaims({
+      'sub': 'admin-1',
+      'exp':
+          DateTime.now()
+              .add(const Duration(minutes: 15))
+              .millisecondsSinceEpoch ~/
+          1000,
+    }, 'fresh');
+    final adapter = QueueAdapter([
+      jsonResponse(
+        200,
+        jsonEncode({
+          'accessToken': freshToken,
+          'tokenType': 'Bearer',
+          'expiresIn': 900,
+          'refreshToken': 'rotated-refresh-token',
+          'refreshExpiresIn': 2592000,
+        }),
+      ),
+      jsonResponse(
+        200,
+        jsonEncode({
+          'id': 'admin-1',
+          'email': 'admin@example.test',
+          'fullName': 'Company Admin',
+          'role': 'CompanyAdmin',
+          'companyId': 4,
+          'isActive': true,
+          'twoFactorEnabled': false,
+        }),
+      ),
+    ]);
+    final storage = TokenStorage(storage: MemorySecureStore());
+    await storage.saveSession(
+      accessToken: expiredToken,
+      tokenType: 'Bearer',
+      expiresIn: 1,
+      refreshToken: 'expired-access-valid-refresh',
+      refreshExpiresIn: 3600,
+    );
+    final client = ApiClient(
+      tokenStorage: storage,
+      baseUrl: 'http://localhost',
+      dioOverride: Dio()..httpClientAdapter = adapter,
+    );
+    final authRepository = AuthRepository(
+      apiClient: client,
+      tokenStorage: storage,
+    );
+    final controller = AuthenticationController(authRepository: authRepository);
+
+    await controller.restoreSession();
+
+    expect(controller.isAuthenticated, isTrue);
+    expect(controller.currentUser?.email, 'admin@example.test');
+    expect(adapter.requests, hasLength(2));
+    expect(adapter.requests.first.extra['skipAuth'], isTrue);
+    expect(await storage.readAccessToken(), freshToken);
+    expect(await storage.readRefreshToken(), 'rotated-refresh-token');
+    controller.dispose();
   });
 
   test('company DTOs parse 2FA status and performance trend responses', () {
@@ -223,7 +309,7 @@ void main() {
     () async {
       final storage = TokenStorage(storage: MemorySecureStore());
       await storage.saveSession(
-        accessToken: 'expired',
+        accessToken: jwtForSubject('admin-1', 'old'),
         tokenType: 'Bearer',
         expiresIn: 900,
       );
@@ -259,7 +345,7 @@ void main() {
     () async {
       final storage = TokenStorage(storage: MemorySecureStore());
       await storage.saveSession(
-        accessToken: 'expired',
+        accessToken: jwtForSubject('admin-1', 'old'),
         tokenType: 'Bearer',
         expiresIn: 900,
       );
@@ -276,7 +362,7 @@ void main() {
         refreshAccessToken: () async {
           refreshCount++;
           await storage.saveSession(
-            accessToken: 'fresh',
+            accessToken: jwtForSubject('admin-1', 'new'),
             tokenType: 'Bearer',
             expiresIn: 900,
           );
@@ -287,7 +373,44 @@ void main() {
       final result = await client.get<Map<String, dynamic>>('/api/me');
       expect(result['ok'], isTrue);
       expect(refreshCount, 1);
-      expect(await storage.readAccessToken(), 'fresh');
+      expect(await storage.readAccessToken(), jwtForSubject('admin-1', 'new'));
+    },
+  );
+
+  test(
+    'does not retry a stale request under a different signed-in user',
+    () async {
+      final storage = TokenStorage(storage: MemorySecureStore());
+      await storage.saveSession(
+        accessToken: jwtForSubject('admin-1', 'old'),
+        tokenType: 'Bearer',
+        expiresIn: 900,
+      );
+      var refreshCount = 0;
+      final adapter = QueueAdapter(
+        [jsonResponse(401, '{"message":"Unauthorized"}')],
+        beforeResponse: (_) => storage.saveSession(
+          accessToken: jwtForSubject('admin-2', 'new'),
+          tokenType: 'Bearer',
+          expiresIn: 900,
+        ),
+      );
+      final client = ApiClient(
+        tokenStorage: storage,
+        baseUrl: 'http://localhost',
+        dioOverride: Dio()..httpClientAdapter = adapter,
+        refreshAccessToken: () async {
+          refreshCount++;
+          return true;
+        },
+      );
+
+      await expectLater(
+        client.get<Map<String, dynamic>>('/api/private'),
+        throwsA(isA<ApiFailure>()),
+      );
+      expect(adapter.requests, hasLength(1));
+      expect(refreshCount, 0);
     },
   );
 
@@ -296,7 +419,7 @@ void main() {
     () async {
       final storage = TokenStorage(storage: MemorySecureStore());
       await storage.saveSession(
-        accessToken: 'expired',
+        accessToken: jwtForSubject('admin-1', 'old'),
         tokenType: 'Bearer',
         expiresIn: 900,
       );
@@ -317,7 +440,7 @@ void main() {
           refreshCount++;
           await refreshGate.future;
           await storage.saveSession(
-            accessToken: 'fresh',
+            accessToken: jwtForSubject('admin-1', 'new'),
             tokenType: 'Bearer',
             expiresIn: 900,
           );
@@ -333,7 +456,7 @@ void main() {
 
       expect(responses, hasLength(2));
       expect(refreshCount, 1);
-      expect(await storage.readAccessToken(), 'fresh');
+      expect(await storage.readAccessToken(), jwtForSubject('admin-1', 'new'));
     },
   );
 

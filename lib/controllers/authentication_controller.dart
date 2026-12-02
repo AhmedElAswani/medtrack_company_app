@@ -23,34 +23,34 @@ class AuthenticationController extends ChangeNotifier {
   String? get error => _error;
   CurrentUser? get currentUser => _currentUser;
 
+  void setInitializationError() {
+    _error = 'Saved API configuration could not be loaded.';
+    notifyListeners();
+  }
+
   Future<void> restoreSession() async {
-    String? token;
     try {
-      token = await _authRepository.restoreToken();
-    } catch (_) {
-      token = null;
-    }
-    if (token == null || token.isEmpty) {
-      _isRestoring = false;
-      notifyListeners();
-      return;
-    }
-    if (await _authRepository.isAccessTokenExpired()) {
-      await signOut();
-      return;
-    }
-    try {
+      final token = await _authRepository.restoreToken();
+      if (token == null || token.isEmpty) {
+        return;
+      }
+      if (await _authRepository.isAccessTokenExpired()) {
+        final refreshed = await _authRepository.refreshSession();
+        if (refreshed == null) {
+          await _authRepository.logout();
+          return;
+        }
+      }
       final user = await _authRepository.getCurrentUser();
       if (user.role != 'CompanyAdmin' || !user.isActive) {
-        await signOut();
+        await _authRepository.logoutApi();
         return;
       }
       _currentUser = user;
       _isAuthenticated = true;
     } on ApiFailure catch (failure) {
       if (failure.statusCode == 401) {
-        await signOut();
-        return;
+        await _authRepository.logout();
       }
       _error = failure.message;
     } catch (_) {

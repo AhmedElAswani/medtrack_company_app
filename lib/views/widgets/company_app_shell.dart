@@ -103,13 +103,6 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _settingsController.setTwoFactorEnabled(
       widget.currentUser?.twoFactorEnabled ?? false,
     );
-    if (widget.currentUser != null) {
-      _settingsController.updateCompanyInformation(
-        companyName: 'Company profile unavailable',
-        contactEmail: widget.currentUser!.email ?? '',
-        contactPhone: '',
-      );
-    }
     _medicineController = MedicineController(
       repository: widget.companyRepository,
     );

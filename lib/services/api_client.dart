@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import 'api_error.dart';
@@ -62,18 +64,27 @@ class ApiClient {
             }
           }
 
-          final sentAuthorization =
-              requestOptions.headers['Authorization']?.toString();
+          final sentAuthorization = requestOptions.headers['Authorization']
+              ?.toString();
           final currentToken = await _tokenStorage.readAccessToken();
-          if (currentToken != null &&
-              sentAuthorization != null &&
-              sentAuthorization !=
-                  '${await _tokenStorage.readTokenType()} $currentToken') {
-            await retryWithToken(
-              currentToken,
-              await _tokenStorage.readTokenType(),
-            );
-            return;
+          if (sentAuthorization != null) {
+            if (currentToken == null) {
+              handler.next(error);
+              return;
+            }
+            final currentTokenType = await _tokenStorage.readTokenType();
+            final currentAuthorization = '$currentTokenType $currentToken';
+            if (sentAuthorization != currentAuthorization) {
+              if (_hasSameTokenSubject(
+                sentAuthorization,
+                currentAuthorization,
+              )) {
+                await retryWithToken(currentToken, currentTokenType);
+              } else {
+                handler.next(error);
+              }
+              return;
+            }
           }
 
           final refresh = _refreshAccessToken;
@@ -138,6 +149,33 @@ class ApiClient {
 
   void setRefreshHandler(RefreshAccessToken? handler) {
     _refreshAccessToken = handler;
+  }
+
+  bool _hasSameTokenSubject(
+    String sentAuthorization,
+    String currentAuthorization,
+  ) {
+    final sentSubject = _tokenSubject(sentAuthorization);
+    return sentSubject != null &&
+        sentSubject == _tokenSubject(currentAuthorization);
+  }
+
+  String? _tokenSubject(String authorization) {
+    final separator = authorization.indexOf(' ');
+    if (separator < 0 || separator == authorization.length - 1) return null;
+    final parts = authorization.substring(separator + 1).split('.');
+    if (parts.length != 3) return null;
+    try {
+      final payload = utf8.decode(
+        base64Url.decode(base64Url.normalize(parts[1])),
+      );
+      final claims = jsonDecode(payload);
+      return claims is Map && claims['sub'] is String
+          ? claims['sub'] as String
+          : null;
+    } on FormatException {
+      return null;
+    }
   }
 
   Future<T> get<T>(String path, {T Function(dynamic data)? parser}) async {
