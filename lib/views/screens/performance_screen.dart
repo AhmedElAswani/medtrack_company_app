@@ -31,6 +31,18 @@ class PerformanceScreen extends StatelessWidget {
                 ?.copyWith(color: AppColors.secondaryText),
           ),
           const SizedBox(height: 12),
+          if (controller.isLoading)
+            const LinearProgressIndicator()
+          else if (controller.error != null)
+            Card(
+              child: ListTile(
+                title: Text(controller.error!),
+                trailing: TextButton(
+                  onPressed: controller.load,
+                  child: const Text('Retry'),
+                ),
+              ),
+            ),
           _DateRangeButton(controller: controller),
           const SizedBox(height: 12),
           _TeamPerformanceCard(controller: controller),
@@ -114,6 +126,7 @@ class _DateRangeButton extends StatelessWidget {
     );
     if (range != null) {
       controller.selectDateRange(range.start, range.end);
+      await controller.load();
     }
   }
 

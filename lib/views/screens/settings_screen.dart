@@ -27,6 +27,18 @@ class SettingsScreen extends StatelessWidget {
                 ?.copyWith(color: AppColors.navy, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 13),
+          if (controller.isLoading)
+            const LinearProgressIndicator()
+          else if (controller.error != null)
+            Card(
+              child: ListTile(
+                title: Text(controller.error!),
+                trailing: TextButton(
+                  onPressed: controller.load,
+                  child: const Text('Retry'),
+                ),
+              ),
+            ),
           _SettingsSection(
             title: 'Company Information',
             icon: Icons.apartment_rounded,
@@ -83,7 +95,19 @@ class SettingsScreen extends StatelessWidget {
                     context,
                     title: 'Language Preference',
                     options: const ['English', 'Arabic', 'French'],
-                    onSelected: controller.setLanguage,
+                    onSelected: (value) async {
+                      final success = await controller.updateLanguage(value);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            success
+                                ? 'Language preference saved.'
+                                : 'Language preference could not be saved.',
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 const Divider(height: 1),
@@ -104,8 +128,34 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   value: controller.emailNotifications,
                   activeTrackColor: AppColors.green,
-                  onChanged: controller.setEmailNotifications,
+                  onChanged: (value) async {
+                    final success = await controller.updateEmailNotifications(
+                      value,
+                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          success
+                              ? 'Notification preference saved.'
+                              : 'Preference could not be saved.',
+                        ),
+                      ),
+                    );
+                  },
                 ),
+                if (controller.twoFactorEnabled)
+                  ListTile(
+                    key: const ValueKey('regenerate-recovery-codes'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.key_outlined,
+                      color: AppColors.green,
+                    ),
+                    title: const Text('Regenerate Recovery Codes'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _regenerateRecoveryCodes(context),
+                  ),
                 const Divider(height: 1),
                 SwitchListTile(
                   key: const ValueKey('task-reminders-setting'),
@@ -124,7 +174,21 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   value: controller.taskReminders,
                   activeTrackColor: AppColors.green,
-                  onChanged: controller.setTaskReminders,
+                  onChanged: (value) async {
+                    final success = await controller.updateTaskNotifications(
+                      value,
+                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          success
+                              ? 'Task reminder preference saved.'
+                              : 'Preference could not be saved.',
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -141,7 +205,21 @@ class SettingsScreen extends StatelessWidget {
                     context,
                     title: 'Report Download Format',
                     options: const ['PDF', 'CSV', 'Excel'],
-                    onSelected: controller.setReportFormat,
+                    onSelected: (value) async {
+                      final success = await controller.updateReportFormat(
+                        value,
+                      );
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            success
+                                ? 'Report format saved.'
+                                : 'Report format could not be saved.',
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -172,7 +250,13 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   value: controller.twoFactorEnabled,
                   activeTrackColor: AppColors.green,
-                  onChanged: controller.setTwoFactorEnabled,
+                  onChanged: (enabled) {
+                    if (enabled) {
+                      _enableTwoFactor(context);
+                    } else {
+                      _disableTwoFactor(context);
+                    }
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -218,10 +302,20 @@ class SettingsScreen extends StatelessWidget {
     if (information == null) {
       return;
     }
-    controller.updateCompanyInformation(
-      companyName: information.name,
+    final success = await controller.updateCompanyProfile(
+      name: information.name,
       contactEmail: information.email,
       contactPhone: information.phone,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Company information saved.'
+              : 'Company information could not be saved.',
+        ),
+      ),
     );
   }
 
@@ -251,17 +345,125 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _changePassword(BuildContext context) async {
-    final changed = await showDialog<bool>(
+    final values = await showDialog<_PasswordChangeValues>(
       context: context,
       builder: (_) => const _ChangePasswordDialog(),
     );
-    if (changed == true && context.mounted) {
+    if (values == null || !context.mounted) return;
+    final success = await controller.changePassword(
+      currentPassword: values.currentPassword,
+      newPassword: values.newPassword,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Password changed successfully.'
+              : 'Password could not be changed.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _enableTwoFactor(BuildContext context) async {
+    final enrollment = await controller.enrollTwoFactor();
+    if (enrollment == null || !context.mounted) return;
+    final code = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _TwoFactorCodeDialog(
+        title: 'Enable Two-Factor Authentication',
+        secret: enrollment['secret'] as String?,
+        otpauthUri: enrollment['otpauthUri'] as String?,
+      ),
+    );
+    if (code == null || !context.mounted) return;
+    final recoveryCodes = await controller.verifyTwoFactor(code);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          recoveryCodes != null
+              ? 'Two-factor authentication enabled.'
+              : 'Two-factor verification failed.',
+        ),
+      ),
+    );
+    if (recoveryCodes != null && recoveryCodes.isNotEmpty && context.mounted) {
+      await _showRecoveryCodes(context, recoveryCodes);
+    }
+  }
+
+  Future<void> _regenerateRecoveryCodes(BuildContext context) async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          const _TwoFactorCodeDialog(title: 'Regenerate Recovery Codes'),
+    );
+    if (code == null || !context.mounted) return;
+    final recoveryCodes = await controller.regenerateTwoFactorRecoveryCodes(
+      code,
+    );
+    if (!context.mounted) return;
+    if (recoveryCodes == null || recoveryCodes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Password updated for this prototype session.'),
+          content: Text('Recovery codes could not be regenerated.'),
         ),
       );
+      return;
     }
+    await _showRecoveryCodes(context, recoveryCodes);
+  }
+
+  Future<void> _showRecoveryCodes(
+    BuildContext context,
+    List<String> recoveryCodes,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Save your recovery codes'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Each code works once. Store these somewhere safe; they will not be shown again.',
+            ),
+            const SizedBox(height: 12),
+            SelectableText(recoveryCodes.join('\n')),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _disableTwoFactor(BuildContext context) async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (_) => const _TwoFactorCodeDialog(
+        title: 'Disable Two-Factor Authentication',
+      ),
+    );
+    if (code == null || !context.mounted) return;
+    final success = await controller.disableTwoFactor(code);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Two-factor authentication disabled.'
+              : 'Two-factor code was invalid.',
+        ),
+      ),
+    );
   }
 
   Future<void> _confirmSignOut(BuildContext context) async {
@@ -509,6 +711,101 @@ class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
   }
 }
 
+class _PasswordChangeValues {
+  const _PasswordChangeValues({
+    required this.currentPassword,
+    required this.newPassword,
+  });
+
+  final String currentPassword;
+  final String newPassword;
+}
+
+class _TwoFactorCodeDialog extends StatefulWidget {
+  const _TwoFactorCodeDialog({
+    required this.title,
+    this.secret,
+    this.otpauthUri,
+  });
+
+  final String title;
+  final String? secret;
+  final String? otpauthUri;
+
+  @override
+  State<_TwoFactorCodeDialog> createState() => _TwoFactorCodeDialogState();
+}
+
+class _TwoFactorCodeDialogState extends State<_TwoFactorCodeDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _codeController = TextEditingController();
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.secret != null) ...[
+                const Text('Authenticator secret'),
+                const SizedBox(height: 4),
+                SelectableText(
+                  widget.secret!,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (widget.otpauthUri != null)
+                Text(
+                  widget.otpauthUri!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10),
+                ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('two-factor-code'),
+                controller: _codeController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: '6-digit authenticator code',
+                ),
+                validator: (value) => (value ?? '').trim().length == 6
+                    ? null
+                    : 'Enter a 6-digit code',
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!(_formKey.currentState?.validate() ?? false)) return;
+            Navigator.pop(context, _codeController.text.trim());
+          },
+          child: const Text('Verify'),
+        ),
+      ],
+    );
+  }
+}
+
 class _ChangePasswordDialog extends StatefulWidget {
   const _ChangePasswordDialog();
 
@@ -590,7 +887,13 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             if (!(_formKey.currentState?.validate() ?? false)) {
               return;
             }
-            Navigator.pop(context, true);
+            Navigator.pop(
+              context,
+              _PasswordChangeValues(
+                currentPassword: _currentController.text,
+                newPassword: _newController.text,
+              ),
+            );
           },
           child: const Text('Update Password'),
         ),

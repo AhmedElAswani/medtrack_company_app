@@ -24,6 +24,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: _controller.query);
+    if (_controller.usesApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _controller.load());
+    }
   }
 
   @override
@@ -71,7 +74,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
             onSelected: _controller.setFilter,
           ),
           const SizedBox(height: 12),
-          if (_controller.pageRecords.isEmpty)
+          if (_controller.isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_controller.error != null)
+            _ReportApiError(
+              message: _controller.error!,
+              onRetry: _controller.load,
+            )
+          else if (_controller.pageRecords.isEmpty)
             _EmptyReports(
               onClear: () {
                 _searchController.clear();
@@ -103,16 +116,34 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Future<void> _viewReport(VisitReport report) async {
     final result = await showDialog<ReportReviewResult>(
       context: context,
-      builder: (_) => ReportDetailsDialog(report: report),
+      builder: (_) =>
+          ReportDetailsDialog(report: report, apiMode: _controller.usesApi),
     );
     if (result == null || !mounted) {
       return;
     }
-    _controller.review(
-      report.id,
-      result.status,
-      revisionNote: result.revisionNote,
-    );
+    bool success;
+    if (result.status == ReportStatus.approved) {
+      success = await _controller.approve(
+        report.id,
+        score: result.score,
+        comment: result.comment,
+      );
+    } else {
+      success = await _controller.requestRevision(
+        report.id,
+        reason: result.revisionNote ?? 'Please revise this report.',
+      );
+    }
+    if (!mounted) {
+      return;
+    }
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_controller.error ?? 'Report action failed.')),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -280,6 +311,28 @@ class _ReportStatusChip extends StatelessWidget {
           fontSize: 10,
           fontWeight: FontWeight.w700,
         ),
+      ),
+    );
+  }
+}
+
+class _ReportApiError extends StatelessWidget {
+  const _ReportApiError({required this.message, required this.onRetry});
+
+  final String message;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Column(
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 36),
+          const SizedBox(height: 8),
+          Text(message, textAlign: TextAlign.center),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
       ),
     );
   }

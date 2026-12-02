@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/performance_entry.dart';
+import '../repositories/company_repository.dart';
 
 class PerformanceController extends ChangeNotifier {
   PerformanceController({
     required List<PerformanceEntry> entries,
     DateTime? today,
+    this.apiMode = false,
+    this.companyRepository,
   }) : _entries = List.of(entries),
        _startDate = DateTime(0),
        _endDate = DateTime(0) {
@@ -15,12 +18,19 @@ class PerformanceController extends ChangeNotifier {
   }
 
   List<PerformanceEntry> _entries;
+  List<double> _serverTrendValues = const [];
+  bool _isLoading = false;
+  String? _error;
+  final bool apiMode;
+  final CompanyRepository? companyRepository;
   DateTime _startDate;
   DateTime _endDate;
 
   DateTime get startDate => _startDate;
   DateTime get endDate => _endDate;
   List<PerformanceEntry> get entries => List.unmodifiable(_entries);
+  bool get isLoading => _isLoading;
+  String? get error => _error;
 
   List<PerformanceEntry> get filteredEntries {
     return _entries
@@ -37,6 +47,47 @@ class PerformanceController extends ChangeNotifier {
   void replaceEntries(List<PerformanceEntry> entries) {
     _entries = List.of(entries);
     notifyListeners();
+  }
+
+  Future<bool> load() async {
+    final repository = companyRepository;
+    if (repository == null) return true;
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final rows = await repository.getPerformance(
+        startDate: _startDate,
+        endDate: _endDate,
+      );
+      final trend = await repository.getPerformanceTrend(
+        startDate: _startDate,
+        endDate: _endDate,
+      );
+      final date = _dateOnly(DateTime.now());
+      _entries = rows
+          .map(
+            (row) => PerformanceEntry(
+              representativeName: row.representativeName,
+              date: date,
+              visits: row.totalVisits,
+              onTimeVisits: (row.onTimeRate * row.totalVisits / 100).round(),
+              averageRating: row.averageRating,
+            ),
+          )
+          .toList(growable: false);
+      _serverTrendValues = trend
+          .map((item) => item.totalVisits.toDouble())
+          .toList(growable: false);
+      notifyListeners();
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   int get onTimeRate {
@@ -77,6 +128,9 @@ class PerformanceController extends ChangeNotifier {
   }
 
   List<double> get trendValues {
+    if (apiMode) {
+      return _serverTrendValues.isEmpty ? const [0, 0] : _serverTrendValues;
+    }
     final byDay = <DateTime, int>{};
     for (final entry in filteredEntries) {
       final date = _dateOnly(entry.date);

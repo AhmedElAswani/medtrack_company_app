@@ -44,10 +44,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Customer Location'), findsOneWidget);
-    expect(
-      find.text('Map preview is simulated for this prototype.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Cairo'), findsWidgets);
   });
 
   testWidgets('adding a customer validates and updates the directory', (

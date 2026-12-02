@@ -4,16 +4,28 @@ import '../../models/visit_report.dart';
 import '../../theme/app_colors.dart';
 
 class ReportReviewResult {
-  const ReportReviewResult({required this.status, this.revisionNote});
+  const ReportReviewResult({
+    required this.status,
+    this.revisionNote,
+    this.score = 5,
+    this.comment,
+  });
 
   final ReportStatus status;
   final String? revisionNote;
+  final int score;
+  final String? comment;
 }
 
 class ReportDetailsDialog extends StatefulWidget {
-  const ReportDetailsDialog({super.key, required this.report});
+  const ReportDetailsDialog({
+    super.key,
+    required this.report,
+    this.apiMode = false,
+  });
 
   final VisitReport report;
+  final bool apiMode;
 
   @override
   State<ReportDetailsDialog> createState() => _ReportDetailsDialogState();
@@ -95,14 +107,28 @@ class _ReportDetailsDialogState extends State<ReportDetailsDialog> {
         if (report.status != ReportStatus.approved)
           FilledButton(
             key: ValueKey('approve-report-${report.id}'),
-            onPressed: () => Navigator.pop(
-              context,
-              const ReportReviewResult(status: ReportStatus.approved),
-            ),
+            onPressed: _approve,
             child: const Text('Approve'),
           ),
       ],
     );
+  }
+
+  Future<void> _approve() async {
+    if (!widget.apiMode) {
+      Navigator.pop(
+        context,
+        const ReportReviewResult(status: ReportStatus.approved),
+      );
+      return;
+    }
+    final result = await showDialog<ReportReviewResult>(
+      context: context,
+      builder: (_) => const _ApprovalDialog(),
+    );
+    if (result != null && mounted) {
+      Navigator.pop(context, result);
+    }
   }
 
   Future<void> _requestRevision() async {
@@ -119,6 +145,83 @@ class _ReportDetailsDialogState extends State<ReportDetailsDialog> {
         status: ReportStatus.needsRevision,
         revisionNote: note,
       ),
+    );
+  }
+}
+
+class _ApprovalDialog extends StatefulWidget {
+  const _ApprovalDialog();
+
+  @override
+  State<_ApprovalDialog> createState() => _ApprovalDialogState();
+}
+
+class _ApprovalDialogState extends State<_ApprovalDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _commentController = TextEditingController();
+  int _score = 5;
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Approve Visit Report'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<int>(
+              initialValue: _score,
+              decoration: const InputDecoration(labelText: 'Evaluation score'),
+              items: [
+                for (var score = 1; score <= 5; score++)
+                  DropdownMenuItem(value: score, child: Text('$score / 5')),
+              ],
+              onChanged: (value) => setState(() => _score = value ?? _score),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _commentController,
+              minLines: 2,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Evaluation comment (optional)',
+                alignLabelWithHint: true,
+              ),
+              validator: (value) => (value?.trim().length ?? 0) > 1000
+                  ? 'Comment must be at most 1000 characters'
+                  : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!(_formKey.currentState?.validate() ?? false)) return;
+            final comment = _commentController.text.trim();
+            Navigator.pop(
+              context,
+              ReportReviewResult(
+                status: ReportStatus.approved,
+                score: _score,
+                comment: comment.isEmpty ? null : comment,
+              ),
+            );
+          },
+          child: const Text('Approve'),
+        ),
+      ],
     );
   }
 }

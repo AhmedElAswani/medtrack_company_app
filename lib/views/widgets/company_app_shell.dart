@@ -8,10 +8,14 @@ import '../../controllers/representative_controller.dart';
 import '../../controllers/report_controller.dart';
 import '../../controllers/settings_controller.dart';
 import '../../controllers/task_controller.dart';
+import '../../controllers/medicine_controller.dart';
 import '../../models/app_section.dart';
 import '../../models/customer_record.dart';
 import '../../models/representative_record.dart';
 import '../../data/mock_performance_data.dart';
+import '../../repositories/company_repository.dart';
+import '../../repositories/auth_repository.dart';
+import '../../models/current_user.dart';
 import '../../theme/app_colors.dart';
 import '../screens/customer_details_screen.dart';
 import '../screens/customer_form_dialog.dart';
@@ -27,12 +31,22 @@ import '../screens/representatives_screen.dart';
 import '../screens/reports_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/tasks_screen.dart';
+import '../screens/medicines_screen.dart';
 import 'medtrack_brand.dart';
 
 class CompanyAppShell extends StatefulWidget {
-  const CompanyAppShell({super.key, this.onSignOut});
+  const CompanyAppShell({
+    super.key,
+    this.onSignOut,
+    this.companyRepository,
+    this.currentUser,
+    this.authRepository,
+  });
 
   final VoidCallback? onSignOut;
+  final CompanyRepository? companyRepository;
+  final CurrentUser? currentUser;
+  final AuthRepository? authRepository;
 
   @override
   State<CompanyAppShell> createState() => _CompanyAppShellState();
@@ -47,26 +61,69 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
   late final PerformanceController _performanceController;
   late final NotificationController _notificationController;
   late final SettingsController _settingsController;
+  late final MedicineController _medicineController;
 
   @override
   void initState() {
     super.initState();
     _navigationController = NavigationController();
-    _representativeController = RepresentativeController();
-    _customerController = CustomerController();
+    _representativeController = RepresentativeController(
+      companyRepository: widget.companyRepository,
+    );
+    _customerController = CustomerController(
+      companyRepository: widget.companyRepository,
+    );
     _taskController = TaskController(
       customerController: _customerController,
       representativeController: _representativeController,
+      companyRepository: widget.companyRepository,
     );
-    _reportController = ReportController();
+    _reportController = ReportController(
+      companyRepository: widget.companyRepository,
+    );
     _performanceController = PerformanceController(
-      entries: MockPerformanceData.generate(
-        _representativeController.assignableRecords,
-      ),
+      entries: widget.companyRepository == null
+          ? MockPerformanceData.generate(
+              _representativeController.assignableRecords,
+            )
+          : const [],
+      apiMode: widget.companyRepository != null,
+      companyRepository: widget.companyRepository,
     );
     _representativeController.addListener(_refreshPerformanceEntries);
-    _notificationController = NotificationController();
-    _settingsController = SettingsController();
+    _notificationController = NotificationController(
+      apiMode: widget.companyRepository != null,
+      companyRepository: widget.companyRepository,
+    );
+    _settingsController = SettingsController(
+      apiMode: widget.companyRepository != null,
+      companyRepository: widget.companyRepository,
+      authRepository: widget.authRepository,
+    );
+    _settingsController.setTwoFactorEnabled(
+      widget.currentUser?.twoFactorEnabled ?? false,
+    );
+    if (widget.currentUser != null) {
+      _settingsController.updateCompanyInformation(
+        companyName: 'Company profile unavailable',
+        contactEmail: widget.currentUser!.email ?? '',
+        contactPhone: '',
+      );
+    }
+    _medicineController = MedicineController(
+      repository: widget.companyRepository,
+    );
+    if (widget.companyRepository != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _representativeController.load();
+        _customerController.load();
+        _taskController.load();
+        _medicineController.load();
+        _performanceController.load();
+        _notificationController.load();
+        _settingsController.load();
+      });
+    }
   }
 
   @override
@@ -80,10 +137,15 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _performanceController.dispose();
     _notificationController.dispose();
     _settingsController.dispose();
+    _medicineController.dispose();
     super.dispose();
   }
 
   void _refreshPerformanceEntries() {
+    if (widget.companyRepository != null) {
+      _performanceController.replaceEntries(const []);
+      return;
+    }
     _performanceController.replaceEntries(
       MockPerformanceData.generate(_representativeController.assignableRecords),
     );
@@ -195,6 +257,7 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
         taskController: _taskController,
         performanceController: _performanceController,
         notificationController: _notificationController,
+        companyRepository: widget.companyRepository,
       ),
       AppSection.more => MoreScreen(
         onSelectSection: _navigationController.selectSection,
@@ -213,7 +276,9 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
         controller: _taskController,
         customerController: _customerController,
         representativeController: _representativeController,
+        medicineController: _medicineController,
       ),
+      AppSection.medicines => MedicinesScreen(controller: _medicineController),
       AppSection.reports => ReportsScreen(controller: _reportController),
       AppSection.performance => PerformanceScreen(
         controller: _performanceController,
@@ -275,14 +340,26 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
   Future<void> _editRepresentative(RepresentativeRecord record) async {
     final updated = await showDialog<RepresentativeRecord>(
       context: context,
-      builder: (_) => RepresentativeFormDialog(initialRecord: record),
+      builder: (_) => RepresentativeFormDialog(
+        initialRecord: record,
+        requireInitialPassword: widget.companyRepository != null,
+      ),
     );
     if (updated == null || !mounted) {
       return;
     }
-    _representativeController.update(updated);
-    _navigationController.openRepresentative(updated);
-    _showMessage('Representative details updated.');
+    final saved = await _representativeController.updateApi(updated);
+    if (saved) {
+      _navigationController.openRepresentative(
+        _representativeController.recordById(updated.id),
+      );
+    }
+    _showMessage(
+      saved
+          ? 'Representative details updated.'
+          : (_representativeController.error ??
+                'Representative could not be updated.'),
+    );
   }
 
   Future<void> _archiveRepresentative(RepresentativeRecord record) async {
@@ -306,22 +383,40 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     if (confirmed != true || !mounted) {
       return;
     }
-    _representativeController.archive(record.id);
-    _navigationController.returnToRepresentatives();
-    _showMessage('${record.name} archived.');
+    final deactivated = await _representativeController.deactivateApi(record);
+    if (deactivated) {
+      _navigationController.returnToRepresentatives();
+    }
+    _showMessage(
+      deactivated
+          ? '${record.name} deactivated.'
+          : (_representativeController.error ??
+                'Representative could not be deactivated.'),
+    );
   }
 
   Future<void> _editCustomer(CustomerRecord record) async {
     final updated = await showDialog<CustomerRecord>(
       context: context,
-      builder: (_) => CustomerFormDialog(initialRecord: record),
+      builder: (_) => CustomerFormDialog(
+        initialRecord: record,
+        apiMode: widget.companyRepository != null,
+      ),
     );
     if (updated == null || !mounted) {
       return;
     }
-    _customerController.update(updated);
-    _navigationController.openCustomer(updated);
-    _showMessage('Customer details updated.');
+    final saved = await _customerController.updateApi(updated);
+    if (saved) {
+      _navigationController.openCustomer(
+        _customerController.recordById(updated.id),
+      );
+    }
+    _showMessage(
+      saved
+          ? 'Customer details updated.'
+          : (_customerController.error ?? 'Customer could not be updated.'),
+    );
   }
 
   Future<void> _archiveCustomer(CustomerRecord record) async {
@@ -345,9 +440,15 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     if (confirmed != true || !mounted) {
       return;
     }
-    _customerController.archive(record.id);
-    _navigationController.returnToCustomers();
-    _showMessage('${record.name} archived.');
+    final deactivated = await _customerController.deactivateApi(record);
+    if (deactivated) {
+      _navigationController.returnToCustomers();
+    }
+    _showMessage(
+      deactivated
+          ? '${record.name} deactivated.'
+          : (_customerController.error ?? 'Customer could not be deactivated.'),
+    );
   }
 
   void _showMessage(String message) {

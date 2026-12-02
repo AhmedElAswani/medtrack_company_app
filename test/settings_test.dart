@@ -40,6 +40,10 @@ void main() {
     expect(find.byKey(const ValueKey('company-setting-name')), findsOneWidget);
     expect(find.text('Northstar Health'), findsOneWidget);
 
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('email-notifications-setting')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('email-notifications-setting')));
     await tester.pumpAndSettle();
     expect(
@@ -51,6 +55,8 @@ void main() {
       isFalse,
     );
 
+    await tester.ensureVisible(find.byKey(const ValueKey('setting-language')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('setting-language')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('option-arabic')));
@@ -71,7 +77,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('two-factor-setting')));
     await tester.pumpAndSettle();
-    expect(find.text('Two-factor verification is enabled.'), findsOneWidget);
+    expect(
+      find.text('Add an extra layer of account security.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('password change validates and logout confirms', (tester) async {
@@ -101,10 +110,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('save-password')));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Password updated for this prototype session.'),
-      findsOneWidget,
-    );
+    expect(find.text('Password could not be changed.'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const ValueKey('settings-logout')));
     await tester.pumpAndSettle();

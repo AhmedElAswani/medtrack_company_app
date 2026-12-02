@@ -65,7 +65,7 @@ class CompanyProfileScreen extends StatelessWidget {
                   _ProfileDetail(
                     icon: Icons.badge_outlined,
                     label: 'License No.',
-                    value: '12345',
+                    value: controller.apiMode ? 'Unavailable' : 'Not available',
                   ),
                   const Divider(height: 22),
                   _ProfileDetail(
@@ -80,10 +80,10 @@ class CompanyProfileScreen extends StatelessWidget {
                     value: controller.contactPhone,
                   ),
                   const Divider(height: 22),
-                  const _ProfileDetail(
+                  _ProfileDetail(
                     icon: Icons.location_on_outlined,
                     label: 'Address',
-                    value: 'Cairo, Egypt',
+                    value: controller.apiMode ? 'Unavailable' : 'Not available',
                   ),
                 ],
               ),

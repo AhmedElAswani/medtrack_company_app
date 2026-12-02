@@ -11,6 +11,9 @@ class TaskRecord {
     required this.dueDate,
     this.isCompleted = false,
     this.archived = false,
+    this.customerName,
+    this.representativeName,
+    this.medicineIds = const [],
   });
 
   final String id;
@@ -20,6 +23,9 @@ class TaskRecord {
   final DateTime dueDate;
   final bool isCompleted;
   final bool archived;
+  final String? customerName;
+  final String? representativeName;
+  final List<int> medicineIds;
 
   TaskStatus get status {
     if (isCompleted) {
@@ -41,6 +47,9 @@ class TaskRecord {
     DateTime? dueDate,
     bool? isCompleted,
     bool? archived,
+    String? customerName,
+    String? representativeName,
+    List<int>? medicineIds,
   }) {
     return TaskRecord(
       id: id ?? this.id,
@@ -50,6 +59,9 @@ class TaskRecord {
       dueDate: dueDate ?? this.dueDate,
       isCompleted: isCompleted ?? this.isCompleted,
       archived: archived ?? this.archived,
+      customerName: customerName ?? this.customerName,
+      representativeName: representativeName ?? this.representativeName,
+      medicineIds: medicineIds ?? this.medicineIds,
     );
   }
 }

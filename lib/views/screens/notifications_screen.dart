@@ -45,7 +45,7 @@ class NotificationsScreen extends StatelessWidget {
               if (controller.unreadCount > 0)
                 TextButton(
                   key: const ValueKey('mark-all-notifications-read'),
-                  onPressed: controller.markAllRead,
+                  onPressed: () => controller.markAllRead(),
                   child: const Text('Mark all read'),
                 ),
             ],
@@ -56,7 +56,25 @@ class NotificationsScreen extends StatelessWidget {
             onSelected: controller.setFilter,
           ),
           const SizedBox(height: 12),
-          if (controller.pageRecords.isEmpty)
+          if (controller.isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 38),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (controller.error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 38),
+              child: Column(
+                children: [
+                  Text(controller.error!, textAlign: TextAlign.center),
+                  TextButton(
+                    onPressed: controller.load,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+          else if (controller.pageRecords.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 38),
               child: Center(
@@ -78,7 +96,7 @@ class NotificationsScreen extends StatelessWidget {
             DirectoryPagination(
               rangeStart: controller.rangeStart,
               rangeEnd: controller.rangeEnd,
-              total: controller.filteredRecords.length,
+              total: controller.totalCount,
               currentPage: controller.currentPage,
               pageCount: controller.pageCount,
               onPageChanged: controller.goToPage,

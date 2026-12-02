@@ -10,6 +10,7 @@ class RepresentativeRecord {
     required this.successRate,
     required this.rating,
     this.archived = false,
+    this.initialPassword,
   });
 
   final String id;
@@ -18,10 +19,11 @@ class RepresentativeRecord {
   final String email;
   final String city;
   final bool isActive;
-  final int visits;
-  final int successRate;
-  final double rating;
+  final int? visits;
+  final int? successRate;
+  final double? rating;
   final bool archived;
+  final String? initialPassword;
 
   RepresentativeRecord copyWith({
     String? id,
@@ -34,6 +36,7 @@ class RepresentativeRecord {
     int? successRate,
     double? rating,
     bool? archived,
+    String? initialPassword,
   }) {
     return RepresentativeRecord(
       id: id ?? this.id,
@@ -46,6 +49,7 @@ class RepresentativeRecord {
       successRate: successRate ?? this.successRate,
       rating: rating ?? this.rating,
       archived: archived ?? this.archived,
+      initialPassword: initialPassword ?? this.initialPassword,
     );
   }
 }

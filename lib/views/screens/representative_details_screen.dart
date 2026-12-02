@@ -152,7 +152,7 @@ class _OverviewDetails extends StatelessWidget {
             Expanded(
               child: _StatisticCard(
                 label: 'Visits',
-                value: '${record.visits}',
+                value: record.visits?.toString() ?? 'Unavailable',
                 icon: Icons.assignment_turned_in_outlined,
               ),
             ),
@@ -160,7 +160,9 @@ class _OverviewDetails extends StatelessWidget {
             Expanded(
               child: _StatisticCard(
                 label: 'Success Rate',
-                value: '${record.successRate}%',
+                value: record.successRate == null
+                    ? 'Unavailable'
+                    : '${record.successRate}%',
                 icon: Icons.check_circle_outline_rounded,
               ),
             ),
@@ -168,7 +170,7 @@ class _OverviewDetails extends StatelessWidget {
             Expanded(
               child: _StatisticCard(
                 label: 'Rating',
-                value: record.rating.toStringAsFixed(1),
+                value: record.rating?.toStringAsFixed(1) ?? 'Unavailable',
                 icon: Icons.star_outline_rounded,
               ),
             ),
@@ -196,7 +198,7 @@ class _PerformanceDetails extends StatelessWidget {
       60.0,
       71.0,
       68.0,
-      record.successRate.toDouble(),
+      (record.successRate ?? 0).toDouble(),
     ];
     return Card(
       child: Padding(
@@ -216,12 +218,16 @@ class _PerformanceDetails extends StatelessWidget {
             const SizedBox(height: 14),
             _ContactRow(
               icon: Icons.check_circle_outline_rounded,
-              value: '${record.successRate}% success rate this month',
+              value: record.successRate == null
+                  ? 'Success rate unavailable'
+                  : '${record.successRate}% completed visits',
             ),
             const Divider(height: 22),
             _ContactRow(
               icon: Icons.star_outline_rounded,
-              value: '${record.rating.toStringAsFixed(1)} average rating',
+              value: record.rating == null
+                  ? 'Average rating unavailable'
+                  : '${record.rating!.toStringAsFixed(1)} average rating',
             ),
           ],
         ),

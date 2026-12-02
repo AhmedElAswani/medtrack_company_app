@@ -13,6 +13,7 @@ enum AppSection {
   reports('Reports', 'Reports', Icons.description_outlined),
   more('More', 'More', Icons.grid_view_rounded),
   tasks('Tasks Management', 'Tasks', Icons.assignment_outlined),
+  medicines('Medicines', 'Medicines', Icons.medication_outlined),
   performance('Performance Dashboard', 'Performance', Icons.insights_rounded),
   notifications(
     'Notifications',
@@ -38,6 +39,7 @@ enum AppSection {
 
   static const moreOptions = <AppSection>[
     tasks,
+    medicines,
     performance,
     notifications,
     settings,

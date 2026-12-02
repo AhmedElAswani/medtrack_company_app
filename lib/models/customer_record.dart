@@ -8,6 +8,8 @@ class CustomerRecord {
     required this.email,
     required this.isActive,
     this.archived = false,
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -18,6 +20,8 @@ class CustomerRecord {
   final String email;
   final bool isActive;
   final bool archived;
+  final double? latitude;
+  final double? longitude;
 
   CustomerRecord copyWith({
     String? id,
@@ -28,6 +32,8 @@ class CustomerRecord {
     String? email,
     bool? isActive,
     bool? archived,
+    double? latitude,
+    double? longitude,
   }) {
     return CustomerRecord(
       id: id ?? this.id,
@@ -38,6 +44,8 @@ class CustomerRecord {
       email: email ?? this.email,
       isActive: isActive ?? this.isActive,
       archived: archived ?? this.archived,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
 }

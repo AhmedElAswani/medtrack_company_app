@@ -4,9 +4,14 @@ import '../../models/representative_record.dart';
 import '../../theme/app_colors.dart';
 
 class RepresentativeFormDialog extends StatefulWidget {
-  const RepresentativeFormDialog({super.key, this.initialRecord});
+  const RepresentativeFormDialog({
+    super.key,
+    this.initialRecord,
+    this.requireInitialPassword = false,
+  });
 
   final RepresentativeRecord? initialRecord;
+  final bool requireInitialPassword;
 
   @override
   State<RepresentativeFormDialog> createState() =>
@@ -19,6 +24,7 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
   late final TextEditingController _phoneController;
   late final TextEditingController _emailController;
   late final TextEditingController _cityController;
+  late final TextEditingController _passwordController;
   late bool _isActive;
 
   bool get _isEditing => widget.initialRecord != null;
@@ -31,6 +37,7 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
     _phoneController = TextEditingController(text: record?.phone ?? '');
     _emailController = TextEditingController(text: record?.email ?? '');
     _cityController = TextEditingController(text: record?.city ?? '');
+    _passwordController = TextEditingController();
     _isActive = record?.isActive ?? true;
   }
 
@@ -40,6 +47,7 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
     _phoneController.dispose();
     _emailController.dispose();
     _cityController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
@@ -88,6 +96,21 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
                   icon: Icons.location_on_outlined,
                   validator: _required,
                 ),
+                if (!_isEditing && widget.requireInitialPassword) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const ValueKey('rep-password'),
+                    controller: _passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Initial Password',
+                      prefixIcon: Icon(Icons.lock_outline_rounded),
+                    ),
+                    validator: (value) => (value ?? '').length < 6
+                        ? 'Password must be at least 6 characters'
+                        : null,
+                  ),
+                ],
                 SwitchListTile(
                   key: const ValueKey('rep-active'),
                   contentPadding: EdgeInsets.zero,
@@ -169,6 +192,7 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
         visits: record?.visits ?? 0,
         successRate: record?.successRate ?? 0,
         rating: record?.rating ?? 0,
+        initialPassword: _isEditing ? null : _passwordController.text,
       ),
     );
   }

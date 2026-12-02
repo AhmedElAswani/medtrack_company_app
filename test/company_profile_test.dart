@@ -17,7 +17,6 @@ void main() {
     );
     expect(find.text('ABC Pharma'), findsOneWidget);
     expect(find.text('Distribution Company'), findsOneWidget);
-    expect(find.text('12345'), findsOneWidget);
-    expect(find.text('Cairo, Egypt'), findsOneWidget);
+    expect(find.text('Not available'), findsNWidgets(2));
   });
 }

@@ -4,9 +4,14 @@ import '../../models/customer_record.dart';
 import '../../theme/app_colors.dart';
 
 class CustomerFormDialog extends StatefulWidget {
-  const CustomerFormDialog({super.key, this.initialRecord});
+  const CustomerFormDialog({
+    super.key,
+    this.initialRecord,
+    this.apiMode = false,
+  });
 
   final CustomerRecord? initialRecord;
+  final bool apiMode;
 
   @override
   State<CustomerFormDialog> createState() => _CustomerFormDialogState();
@@ -19,6 +24,8 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
   late final TextEditingController _cityController;
   late final TextEditingController _phoneController;
   late final TextEditingController _emailController;
+  late final TextEditingController _latitudeController;
+  late final TextEditingController _longitudeController;
   late bool _isActive;
 
   bool get _isEditing => widget.initialRecord != null;
@@ -32,6 +39,12 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
     _cityController = TextEditingController(text: record?.city ?? '');
     _phoneController = TextEditingController(text: record?.phone ?? '');
     _emailController = TextEditingController(text: record?.email ?? '');
+    _latitudeController = TextEditingController(
+      text: record?.latitude?.toString() ?? '',
+    );
+    _longitudeController = TextEditingController(
+      text: record?.longitude?.toString() ?? '',
+    );
     _isActive = record?.isActive ?? true;
   }
 
@@ -42,6 +55,8 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
     _cityController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
     super.dispose();
   }
 
@@ -71,13 +86,15 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
                   validator: _required,
                 ),
                 const SizedBox(height: 12),
-                _field(
-                  key: const ValueKey('customer-city'),
-                  controller: _cityController,
-                  label: 'City',
-                  validator: _required,
-                ),
-                const SizedBox(height: 12),
+                if (!widget.apiMode) ...[
+                  _field(
+                    key: const ValueKey('customer-city'),
+                    controller: _cityController,
+                    label: 'City',
+                    validator: _required,
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 _field(
                   key: const ValueKey('customer-phone'),
                   controller: _phoneController,
@@ -86,13 +103,52 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
                   validator: _required,
                 ),
                 const SizedBox(height: 12),
-                _field(
-                  key: const ValueKey('customer-email'),
-                  controller: _emailController,
-                  label: 'Email',
-                  keyboardType: TextInputType.emailAddress,
-                  validator: _validateEmail,
-                ),
+                if (widget.apiMode) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _field(
+                          key: const ValueKey('customer-latitude'),
+                          controller: _latitudeController,
+                          label: 'Latitude',
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
+                          validator: _validateLatitude,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _field(
+                          key: const ValueKey('customer-longitude'),
+                          controller: _longitudeController,
+                          label: 'Longitude',
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
+                          validator: _validateLongitude,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Coordinates are required by the customer API.',
+                    style: TextStyle(
+                      color: AppColors.secondaryText,
+                      fontSize: 11,
+                    ),
+                  ),
+                ] else
+                  _field(
+                    key: const ValueKey('customer-email'),
+                    controller: _emailController,
+                    label: 'Email',
+                    keyboardType: TextInputType.emailAddress,
+                    validator: _validateEmail,
+                  ),
                 SwitchListTile(
                   key: const ValueKey('customer-active'),
                   contentPadding: EdgeInsets.zero,
@@ -159,6 +215,24 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
     return null;
   }
 
+  String? _validateLatitude(String? value) =>
+      _validateCoordinate(value, minimum: -90, maximum: 90);
+
+  String? _validateLongitude(String? value) =>
+      _validateCoordinate(value, minimum: -180, maximum: 180);
+
+  String? _validateCoordinate(
+    String? value, {
+    required double minimum,
+    required double maximum,
+  }) {
+    final coordinate = double.tryParse((value ?? '').trim());
+    if (coordinate == null || coordinate < minimum || coordinate > maximum) {
+      return 'Enter a value from $minimum to $maximum';
+    }
+    return null;
+  }
+
   void _save() {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
@@ -172,8 +246,10 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
         address: _addressController.text.trim(),
         city: _cityController.text.trim(),
         phone: _phoneController.text.trim(),
-        email: _emailController.text.trim(),
+        email: widget.apiMode ? '' : _emailController.text.trim(),
         isActive: _isActive,
+        latitude: double.tryParse(_latitudeController.text.trim()),
+        longitude: double.tryParse(_longitudeController.text.trim()),
       ),
     );
   }

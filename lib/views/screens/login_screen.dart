@@ -4,9 +4,27 @@ import '../../theme/app_colors.dart';
 import '../widgets/medtrack_brand.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.onSignIn});
+  const LoginScreen({
+    super.key,
+    this.onSignIn,
+    this.onLogin,
+    this.initialError,
+    this.initialEmail,
+    this.requiresTwoFactor = false,
+  });
 
-  final VoidCallback onSignIn;
+  final VoidCallback? onSignIn;
+  final Future<bool> Function({
+    required String email,
+    required String password,
+    required bool rememberMe,
+    String? twoFactorCode,
+    String? recoveryCode,
+  })?
+  onLogin;
+  final String? initialError;
+  final Future<String?>? initialEmail;
+  final bool requiresTwoFactor;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -16,13 +34,40 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _twoFactorController = TextEditingController();
   bool _rememberMe = true;
   bool _hidePassword = true;
+  bool _useRecoveryCode = false;
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _error = widget.initialError;
+    final initialEmail = widget.initialEmail;
+    if (initialEmail != null) {
+      initialEmail.then((email) {
+        if (email != null && email.isNotEmpty && mounted) {
+          setState(() => _emailController.text = email);
+        }
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialError != widget.initialError) {
+      _error = widget.initialError;
+    }
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _twoFactorController.dispose();
     super.dispose();
   }
 
@@ -105,6 +150,52 @@ class _LoginScreenState extends State<LoginScreen> {
                               validator: _validatePassword,
                               onFieldSubmitted: (_) => _submit(),
                             ),
+                            if (widget.requiresTwoFactor) ...[
+                              const SizedBox(height: 13),
+                              TextFormField(
+                                key: const ValueKey('login-two-factor-code'),
+                                controller: _twoFactorController,
+                                textInputAction: TextInputAction.done,
+                                decoration: InputDecoration(
+                                  labelText: _useRecoveryCode
+                                      ? 'Recovery Code'
+                                      : 'Authenticator Code',
+                                  prefixIcon: const Icon(
+                                    Icons.verified_user_outlined,
+                                  ),
+                                ),
+                                validator: (value) =>
+                                    (value ?? '').trim().isEmpty
+                                    ? 'Enter your verification code'
+                                    : null,
+                                onFieldSubmitted: (_) => _submit(),
+                              ),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: () => setState(() {
+                                    _useRecoveryCode = !_useRecoveryCode;
+                                    _twoFactorController.clear();
+                                  }),
+                                  child: Text(
+                                    _useRecoveryCode
+                                        ? 'Use authenticator code'
+                                        : 'Use a recovery code',
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (_error != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: AppColors.red,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 8),
                             Row(
                               children: [
@@ -152,8 +243,17 @@ class _LoginScreenState extends State<LoginScreen> {
                               height: 48,
                               child: FilledButton(
                                 key: const ValueKey('sign-in'),
-                                onPressed: _submit,
-                                child: const Text('Login'),
+                                onPressed: _submitting ? null : _submit,
+                                child: _submitting
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.white,
+                                        ),
+                                      )
+                                    : const Text('Login'),
                               ),
                             ),
                             const SizedBox(height: 13),
@@ -180,7 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Demo prototype · use any valid email and a 6+ character password.',
+                              'Use your registered CompanyAdmin credentials.',
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(color: AppColors.secondaryText),
@@ -225,9 +325,37 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void _submit() {
-    if (_formKey.currentState?.validate() ?? false) {
-      widget.onSignIn();
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    if (widget.onLogin != null) {
+      final success = await widget.onLogin!(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        rememberMe: _rememberMe,
+        twoFactorCode: widget.requiresTwoFactor && !_useRecoveryCode
+            ? _twoFactorController.text.trim()
+            : null,
+        recoveryCode: widget.requiresTwoFactor && _useRecoveryCode
+            ? _twoFactorController.text.trim()
+            : null,
+      );
+      if (!mounted) {
+        return;
+      }
+      if (!success) {
+        setState(() => _submitting = false);
+      }
+      return;
+    }
+    widget.onSignIn?.call();
+    if (mounted) {
+      setState(() => _submitting = false);
     }
   }
 
@@ -241,7 +369,9 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (email != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Password reset simulated for $email.')),
+        const SnackBar(
+          content: Text('Password reset is not available in the backend API.'),
+        ),
       );
     }
   }

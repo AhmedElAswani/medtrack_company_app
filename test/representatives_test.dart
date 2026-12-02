@@ -16,10 +16,7 @@ void main() {
       'Sara Ali',
     );
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('representative-rep-2')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('representative-rep-2')), findsOneWidget);
     expect(find.byKey(const ValueKey('representative-rep-1')), findsNothing);
 
     await tester.tap(find.byTooltip('Clear search'));

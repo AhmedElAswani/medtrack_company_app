@@ -5,13 +5,23 @@ import 'package:flutter/foundation.dart';
 import '../data/mock_representatives.dart';
 import '../models/directory_filter.dart';
 import '../models/representative_record.dart';
+import '../models/company_repository_dtos.dart';
+import '../repositories/company_repository.dart';
 
 class RepresentativeController extends ChangeNotifier {
-  RepresentativeController({this.pageSize = 5})
-    : _records = List.of(MockRepresentatives.records),
-      _nextId = MockRepresentatives.records.length + 1;
+  RepresentativeController({
+    this.pageSize = 5,
+    CompanyRepository? companyRepository,
+  }) : _companyRepository = companyRepository,
+       _records = companyRepository == null
+           ? List.of(MockRepresentatives.records)
+           : <RepresentativeRecord>[],
+       _nextId = companyRepository == null
+           ? MockRepresentatives.records.length + 1
+           : 1;
 
   final int pageSize;
+  final CompanyRepository? _companyRepository;
   final List<RepresentativeRecord> _records;
   int _nextId;
   String _query = '';
@@ -21,6 +31,11 @@ class RepresentativeController extends ChangeNotifier {
   String get query => _query;
   DirectoryFilter get filter => _filter;
   int get currentPage => _currentPage;
+  bool get usesApi => _companyRepository != null;
+  bool _isLoading = false;
+  String? _error;
+  bool get isLoading => _isLoading;
+  String? get error => _error;
   List<RepresentativeRecord> get records => List.unmodifiable(_records);
   List<RepresentativeRecord> get assignableRecords =>
       _records.where((record) => !record.archived).toList(growable: false);
@@ -77,6 +92,165 @@ class RepresentativeController extends ChangeNotifier {
 
   int get rangeEnd =>
       math.min((_currentPage + 1) * pageSize, filteredRecords.length);
+
+  Future<void> load() async {
+    final repository = _companyRepository;
+    if (repository == null) {
+      return;
+    }
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final representatives = await repository.listRepresentatives();
+      final performance = await repository.getPerformance();
+      final performanceByRepresentative = {
+        for (final item in performance) item.representativeId: item,
+      };
+      _records
+        ..clear()
+        ..addAll(
+          representatives.map(
+            (item) => _fromApi(
+              item,
+              performance: performanceByRepresentative[item.userId],
+            ),
+          ),
+        );
+      _currentPage = 0;
+    } catch (error) {
+      _error = error.toString();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> createApi({
+    required String email,
+    required String fullName,
+    required String initialPassword,
+    String? phoneNumber,
+  }) async {
+    if (_companyRepository == null) {
+      return false;
+    }
+    try {
+      final data = await _companyRepository.createRepresentative(
+        email: email,
+        fullName: fullName,
+        initialPassword: initialPassword,
+        phoneNumber: phoneNumber,
+      );
+      _upsertApiRecord(_fromApi(data));
+      await load();
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> updateApi(RepresentativeRecord record) async {
+    if (_companyRepository == null) {
+      update(record);
+      return true;
+    }
+    try {
+      final updated = await _companyRepository.updateRepresentative(
+        record.id,
+        fullName: record.name,
+        phoneNumber: record.phone,
+      );
+      _upsertApiRecord(_fromApi(updated, performance: _performanceOf(record)));
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> deactivateApi(RepresentativeRecord record) async {
+    if (_companyRepository == null) {
+      archive(record.id);
+      return true;
+    }
+    try {
+      await _companyRepository.deactivateRepresentative(record.id);
+      _upsertApiRecord(record.copyWith(isActive: false, archived: false));
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> activateApi(RepresentativeRecord record) async {
+    final repository = _companyRepository;
+    if (repository == null) {
+      update(record.copyWith(isActive: true, archived: false));
+      return true;
+    }
+    try {
+      await repository.activateRepresentative(record.id);
+      _upsertApiRecord(record.copyWith(isActive: true, archived: false));
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  RepresentativeRecord _fromApi(
+    RepresentativeDto data, {
+    PerformanceDto? performance,
+  }) {
+    return RepresentativeRecord(
+      id: data.userId,
+      name: data.fullName,
+      phone: data.phoneNumber ?? '',
+      email: data.email ?? '',
+      city: '',
+      isActive: data.isActive,
+      visits: performance?.totalVisits ?? 0,
+      successRate: performance == null || performance.totalVisits == 0
+          ? 0
+          : (performance.completedVisits * 100 / performance.totalVisits)
+                .round(),
+      rating: performance?.averageRating ?? 0,
+    );
+  }
+
+  PerformanceDto? _performanceOf(RepresentativeRecord record) {
+    final visits = record.visits ?? 0;
+    return visits == 0
+        ? null
+        : PerformanceDto(
+            representativeId: record.id,
+            representativeName: record.name,
+            totalVisits: visits,
+            completedVisits: ((record.successRate ?? 0) * visits / 100).round(),
+            abandonedVisits: 0,
+            onTimeRate: 0,
+            averageRating: record.rating ?? 0,
+            pendingReports: 0,
+            approvedReports: 0,
+          );
+  }
+
+  void _upsertApiRecord(RepresentativeRecord record) {
+    final index = _records.indexWhere((candidate) => candidate.id == record.id);
+    if (index < 0) {
+      _records.insert(0, record);
+    } else {
+      _records[index] = record;
+    }
+    notifyListeners();
+  }
 
   void setQuery(String query) {
     if (_query == query) {

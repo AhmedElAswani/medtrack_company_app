@@ -22,8 +22,9 @@ abstract final class MockPerformanceData {
     int week,
     DateTime currentDay,
   ) {
-    final weeklyVisits = representative.visits ~/ 8;
-    final remainingVisits = representative.visits % 8;
+    final representativeVisits = representative.visits ?? 0;
+    final weeklyVisits = representativeVisits ~/ 8;
+    final remainingVisits = representativeVisits % 8;
     final visits = weeklyVisits + (week < remainingVisits ? 1 : 0);
     final lateVisits = math.min(visits, (index + week) % 3);
     final ratingAdjustment = ((index + week) % 4) * 0.1;
@@ -32,7 +33,10 @@ abstract final class MockPerformanceData {
       date: currentDay.subtract(Duration(days: week * 7 + index % 4)),
       visits: visits,
       onTimeVisits: visits - lateVisits,
-      averageRating: (representative.rating - ratingAdjustment).clamp(0, 5),
+      averageRating: ((representative.rating ?? 0) - ratingAdjustment).clamp(
+        0,
+        5,
+      ),
     );
   }
 }

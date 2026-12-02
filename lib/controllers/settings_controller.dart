@@ -1,6 +1,18 @@
 import 'package:flutter/foundation.dart';
 
+import '../repositories/company_repository.dart';
+import '../repositories/auth_repository.dart';
+
 class SettingsController extends ChangeNotifier {
+  SettingsController({
+    this.apiMode = false,
+    this.companyRepository,
+    this.authRepository,
+  });
+
+  final bool apiMode;
+  final CompanyRepository? companyRepository;
+  final AuthRepository? authRepository;
   String _companyName = 'ABC Pharma';
   String _contactEmail = 'admin@abcpharma.com';
   String _contactPhone = '+20 2 2345 6789';
@@ -9,6 +21,11 @@ class SettingsController extends ChangeNotifier {
   bool _emailNotifications = true;
   bool _taskReminders = true;
   bool _twoFactorEnabled = false;
+  bool _isLoading = false;
+  String? _error;
+  String _timeZoneId = 'UTC';
+  String _address = '';
+  String _licenseNumber = '';
 
   String get companyName => _companyName;
   String get contactEmail => _contactEmail;
@@ -18,6 +35,191 @@ class SettingsController extends ChangeNotifier {
   bool get emailNotifications => _emailNotifications;
   bool get taskReminders => _taskReminders;
   bool get twoFactorEnabled => _twoFactorEnabled;
+  bool get isLoading => _isLoading;
+  String? get error => _error;
+
+  Future<bool> load() async {
+    final repository = companyRepository;
+    if (repository == null) return true;
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final profile = await repository.getCompanyProfile();
+      _companyName = profile.name;
+      _contactEmail = profile.contactEmail ?? '';
+      _contactPhone = profile.contactPhone ?? '';
+      _timeZoneId = profile.timeZoneId;
+      _address = profile.address ?? '';
+      _licenseNumber = profile.licenseNumber ?? '';
+      final preference = await repository.getPreferences();
+      _language = preference.language;
+      _reportFormat = preference.reportFormat;
+      _emailNotifications = preference.emailNotifications;
+      _taskReminders = preference.taskNotifications;
+      notifyListeners();
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> updateCompanyProfile({
+    required String name,
+    required String contactEmail,
+    required String contactPhone,
+  }) async {
+    final repository = companyRepository;
+    if (repository == null) {
+      updateCompanyInformation(
+        companyName: name,
+        contactEmail: contactEmail,
+        contactPhone: contactPhone,
+      );
+      return true;
+    }
+    try {
+      final profile = await repository.updateCompanyProfile(
+        name: name,
+        timeZoneId: _timeZoneId,
+        contactEmail: contactEmail,
+        contactPhone: contactPhone,
+        address: _address.isEmpty ? null : _address,
+        licenseNumber: _licenseNumber.isEmpty ? null : _licenseNumber,
+      );
+      _companyName = profile.name;
+      _contactEmail = profile.contactEmail ?? '';
+      _contactPhone = profile.contactPhone ?? '';
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> updateLanguage(String value) async {
+    if (companyRepository == null) {
+      setLanguage(value);
+      return true;
+    }
+    try {
+      final result = await companyRepository!.updatePreferences(
+        language: value,
+      );
+      _language = result.language;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> updateReportFormat(String value) async {
+    if (companyRepository == null) {
+      setReportFormat(value);
+      return true;
+    }
+    try {
+      final result = await companyRepository!.updatePreferences(
+        reportFormat: value,
+      );
+      _reportFormat = result.reportFormat;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> updateEmailNotifications(bool value) async {
+    if (companyRepository == null) {
+      setEmailNotifications(value);
+      return true;
+    }
+    try {
+      final result = await companyRepository!.updatePreferences(
+        emailNotifications: value,
+      );
+      _emailNotifications = result.emailNotifications;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> updateTaskNotifications(bool value) async {
+    if (companyRepository == null) {
+      setTaskReminders(value);
+      return true;
+    }
+    try {
+      final result = await companyRepository!.updatePreferences(
+        taskNotifications: value,
+      );
+      _taskReminders = result.taskNotifications;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (authRepository == null) return false;
+    try {
+      await authRepository!.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> enrollTwoFactor() async {
+    if (authRepository == null) return null;
+    return authRepository!.enrollTwoFactor();
+  }
+
+  Future<List<String>?> verifyTwoFactor(String code) async {
+    if (authRepository == null) return null;
+    try {
+      final recoveryCodes = await authRepository!.verifyTwoFactor(code);
+      setTwoFactorEnabled(true);
+      return recoveryCodes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<String>?> regenerateTwoFactorRecoveryCodes(String code) async {
+    if (authRepository == null) return null;
+    try {
+      return await authRepository!.regenerateTwoFactorRecoveryCodes(code);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> disableTwoFactor(String code) async {
+    if (authRepository == null) return false;
+    try {
+      await authRepository!.disableTwoFactor(code);
+      setTwoFactorEnabled(false);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   void updateCompanyInformation({
     required String companyName,

@@ -11,6 +11,7 @@ import '../../models/dashboard_snapshot.dart';
 import '../../theme/app_colors.dart';
 import '../widgets/dashboard_charts.dart';
 import '../widgets/dashboard_components.dart';
+import '../../repositories/company_repository.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -20,6 +21,7 @@ class DashboardScreen extends StatefulWidget {
     required this.taskController,
     required this.performanceController,
     required this.notificationController,
+    this.companyRepository,
   });
 
   final ValueChanged<AppSection> onNavigate;
@@ -27,6 +29,7 @@ class DashboardScreen extends StatefulWidget {
   final TaskController taskController;
   final PerformanceController performanceController;
   final NotificationController notificationController;
+  final CompanyRepository? companyRepository;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -42,7 +45,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       representativeController: widget.representativeController,
       taskController: widget.taskController,
       performanceController: widget.performanceController,
+      companyRepository: widget.companyRepository,
     );
+    if (widget.companyRepository != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _controller.load());
+    }
   }
 
   @override
@@ -90,6 +97,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             _buildGreeting(context),
             const SizedBox(height: 16),
+            if (_controller.isLoading)
+              const LinearProgressIndicator()
+            else if (_controller.error != null)
+              Card(
+                child: ListTile(
+                  title: Text(_controller.error!),
+                  trailing: TextButton(
+                    onPressed: _controller.load,
+                    child: const Text('Retry'),
+                  ),
+                ),
+              ),
             GridView.count(
               crossAxisCount: columnCount,
               mainAxisSpacing: 10,
@@ -172,7 +191,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                'ABC Pharma 👋',
+                widget.representativeController.usesApi
+                    ? 'Company Dashboard'
+                    : 'ABC Pharma 👋',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: AppColors.navy,
                   fontWeight: FontWeight.w800,
@@ -540,6 +561,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
     if (date != null) {
       _controller.selectDate(date);
+      await _controller.load();
     }
   }
 

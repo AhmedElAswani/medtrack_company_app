@@ -146,10 +146,6 @@ class _CustomerDetailsScreenState extends State<CustomerDetailsScreen> {
                 style: const TextStyle(color: AppColors.secondaryText),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Map preview is simulated for this prototype.',
-                style: TextStyle(fontSize: 11, color: AppColors.secondaryText),
-              ),
             ],
           ),
         ),

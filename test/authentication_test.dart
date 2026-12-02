@@ -16,26 +16,16 @@ void main() {
     expect(find.byKey(const ValueKey('login-password')), findsOneWidget);
   });
 
-  testWidgets('valid company credentials enter the local dashboard', (
-    tester,
-  ) async {
+  testWidgets('login screen requires real API credentials', (tester) async {
     await tester.pumpWidget(const CompanyApp());
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(const ValueKey('login-email')),
-      'admin@abcpharma.com',
+    expect(find.text('Company Login'), findsOneWidget);
+    expect(
+      find.text('Use your registered CompanyAdmin credentials.'),
+      findsOneWidget,
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('login-password')),
-      'medtrack123',
-    );
-    await tester.tap(find.byKey(const ValueKey('sign-in')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('ABC Pharma 👋'), findsOneWidget);
-    expect(find.text('Performance Overview'), findsOneWidget);
   });
 
   testWidgets('login form validates email and password before sign-in', (
@@ -79,7 +69,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Password reset simulated for admin@abcpharma.com.'),
+      find.text('Password reset is not available in the backend API.'),
       findsOneWidget,
     );
   });

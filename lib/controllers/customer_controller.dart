@@ -5,13 +5,20 @@ import 'package:flutter/foundation.dart';
 import '../data/mock_customers.dart';
 import '../models/customer_record.dart';
 import '../models/directory_filter.dart';
+import '../repositories/company_repository.dart';
 
 class CustomerController extends ChangeNotifier {
-  CustomerController({this.pageSize = 5})
-    : _records = List.of(MockCustomers.records),
-      _nextId = MockCustomers.records.length + 1;
+  CustomerController({this.pageSize = 5, CompanyRepository? companyRepository})
+    : _companyRepository = companyRepository,
+      _records = companyRepository == null
+          ? List.of(MockCustomers.records)
+          : <CustomerRecord>[],
+      _nextId = companyRepository == null
+          ? MockCustomers.records.length + 1
+          : 1;
 
   final int pageSize;
+  final CompanyRepository? _companyRepository;
   final List<CustomerRecord> _records;
   int _nextId;
   String _query = '';
@@ -21,6 +28,9 @@ class CustomerController extends ChangeNotifier {
   String get query => _query;
   DirectoryFilter get filter => _filter;
   int get currentPage => _currentPage;
+  bool get usesApi => _companyRepository != null;
+  String? _error;
+  String? get error => _error;
   List<CustomerRecord> get records => List.unmodifiable(_records);
   List<CustomerRecord> get assignableRecords =>
       _records.where((record) => !record.archived).toList(growable: false);
@@ -78,6 +88,191 @@ class CustomerController extends ChangeNotifier {
 
   int get rangeEnd =>
       math.min((_currentPage + 1) * pageSize, filteredRecords.length);
+
+  Future<void> load() async {
+    final repository = _companyRepository;
+    if (repository == null) {
+      return;
+    }
+    _error = null;
+    notifyListeners();
+    try {
+      final clients = await repository.listClients();
+      _records
+        ..clear()
+        ..addAll(
+          clients.map(
+            (client) => CustomerRecord(
+              id: client.id.toString(),
+              name: client.name,
+              address: client.address ?? '',
+              city: '',
+              phone: client.phone ?? '',
+              email: '',
+              isActive: client.isActive,
+              latitude: client.latitude,
+              longitude: client.longitude,
+            ),
+          ),
+        );
+      _currentPage = 0;
+    } catch (error) {
+      _error = error.toString();
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<bool> createApi(CustomerRecord record) async {
+    if (_companyRepository == null) {
+      add(record);
+      return true;
+    }
+    try {
+      final client = await _companyRepository.createClient(
+        name: record.name,
+        address: record.address,
+        phone: record.phone,
+        latitude: record.latitude!,
+        longitude: record.longitude!,
+      );
+      final created = CustomerRecord(
+        id: client.id.toString(),
+        name: client.name,
+        address: client.address ?? '',
+        city: '',
+        phone: client.phone ?? '',
+        email: '',
+        isActive: client.isActive,
+        latitude: client.latitude,
+        longitude: client.longitude,
+      );
+      if (!record.isActive) {
+        await _companyRepository.deactivateClient(client.id);
+        _upsertApiRecord(created.copyWith(isActive: false));
+      } else {
+        _upsertApiRecord(created);
+      }
+      await load();
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> updateApi(CustomerRecord record) async {
+    if (_companyRepository == null) {
+      update(record);
+      return true;
+    }
+    try {
+      final clientId = int.tryParse(record.id);
+      if (clientId == null) {
+        throw const FormatException('Client ID is invalid.');
+      }
+      final updated = await _companyRepository.updateClient(
+        clientId,
+        name: record.name,
+        address: record.address,
+        phone: record.phone,
+      );
+      var saved = record.copyWith(
+        id: updated.id.toString(),
+        name: updated.name,
+        address: updated.address ?? '',
+        phone: updated.phone ?? '',
+        isActive: updated.isActive,
+        latitude: updated.latitude,
+        longitude: updated.longitude,
+      );
+      if (record.latitude != updated.latitude ||
+          record.longitude != updated.longitude) {
+        final latitude = record.latitude;
+        final longitude = record.longitude;
+        if (latitude == null || longitude == null) {
+          throw const FormatException(
+            'Both location coordinates are required.',
+          );
+        }
+        final location = await _companyRepository.updateClientLocation(
+          clientId,
+          latitude: latitude,
+          longitude: longitude,
+        );
+        saved = saved.copyWith(
+          latitude: location.latitude,
+          longitude: location.longitude,
+        );
+      }
+      if (record.isActive != updated.isActive) {
+        if (record.isActive) {
+          await _companyRepository.activateClient(clientId);
+        } else {
+          await _companyRepository.deactivateClient(clientId);
+        }
+        saved = saved.copyWith(isActive: record.isActive);
+      }
+      _upsertApiRecord(saved);
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> deactivateApi(CustomerRecord record) async {
+    if (_companyRepository == null) {
+      archive(record.id);
+      return true;
+    }
+    try {
+      final clientId = int.tryParse(record.id);
+      if (clientId == null) {
+        throw const FormatException('Client ID is invalid.');
+      }
+      await _companyRepository.deactivateClient(clientId);
+      _upsertApiRecord(record.copyWith(isActive: false, archived: false));
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> activateApi(CustomerRecord record) async {
+    final repository = _companyRepository;
+    if (repository == null) {
+      update(record.copyWith(isActive: true, archived: false));
+      return true;
+    }
+    try {
+      final clientId = int.tryParse(record.id);
+      if (clientId == null) {
+        throw const FormatException('Client ID is invalid.');
+      }
+      await repository.activateClient(clientId);
+      _upsertApiRecord(record.copyWith(isActive: true, archived: false));
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  void _upsertApiRecord(CustomerRecord record) {
+    final index = _records.indexWhere((candidate) => candidate.id == record.id);
+    if (index < 0) {
+      _records.insert(0, record);
+    } else {
+      _records[index] = record;
+    }
+    notifyListeners();
+  }
 
   void setQuery(String query) {
     if (_query == query) {

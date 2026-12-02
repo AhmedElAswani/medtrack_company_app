@@ -30,6 +30,9 @@ class _RepresentativesScreenState extends State<RepresentativesScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: _controller.query);
+    if (_controller.usesApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _controller.load());
+    }
   }
 
   @override
@@ -76,7 +79,22 @@ class _RepresentativesScreenState extends State<RepresentativesScreen> {
             onSelected: _controller.setFilter,
           ),
           const SizedBox(height: 12),
-          if (_controller.pageRecords.isEmpty)
+          if (_controller.error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
+              child: Column(
+                children: [
+                  const Icon(Icons.cloud_off_outlined, size: 36),
+                  const SizedBox(height: 8),
+                  Text(_controller.error!, textAlign: TextAlign.center),
+                  TextButton(
+                    onPressed: _controller.load,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+          else if (_controller.pageRecords.isEmpty)
             _EmptyDirectory(
               message: 'No representatives match your search.',
               onClear: () {
@@ -121,9 +139,24 @@ class _RepresentativesScreenState extends State<RepresentativesScreen> {
   Future<void> _addRecord() async {
     final record = await showDialog<RepresentativeRecord>(
       context: context,
-      builder: (_) => const RepresentativeFormDialog(),
+      builder: (_) =>
+          RepresentativeFormDialog(requireInitialPassword: _controller.usesApi),
     );
     if (record == null || !mounted) {
+      return;
+    }
+    if (_controller.usesApi) {
+      final created = await _controller.createApi(
+        email: record.email,
+        fullName: record.name,
+        initialPassword: record.initialPassword ?? '',
+        phoneNumber: record.phone,
+      );
+      _showMessage(
+        created
+            ? '${record.name} added to representatives.'
+            : (_controller.error ?? 'Representative could not be added.'),
+      );
       return;
     }
     _controller.add(record);
@@ -138,8 +171,12 @@ class _RepresentativesScreenState extends State<RepresentativesScreen> {
     if (updated == null || !mounted) {
       return;
     }
-    _controller.update(updated);
-    _showMessage('Representative details updated.');
+    final saved = await _controller.updateApi(updated);
+    _showMessage(
+      saved
+          ? 'Representative details updated.'
+          : (_controller.error ?? 'Representative could not be updated.'),
+    );
   }
 
   Future<void> _archiveRecord(RepresentativeRecord record) async {
@@ -147,8 +184,12 @@ class _RepresentativesScreenState extends State<RepresentativesScreen> {
     if (confirmed != true || !mounted) {
       return;
     }
-    _controller.archive(record.id);
-    _showMessage('${record.name} archived.');
+    final deactivated = await _controller.deactivateApi(record);
+    _showMessage(
+      deactivated
+          ? '${record.name} deactivated.'
+          : (_controller.error ?? 'Representative could not be deactivated.'),
+    );
   }
 
   Future<bool?> _confirmArchive(String name) {
@@ -217,7 +258,13 @@ class _RepresentativeListCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${record.city} · ${record.successRate}% Success',
+                [
+                  if (record.city.isNotEmpty) record.city,
+                  if (record.successRate == null)
+                    'Performance unavailable'
+                  else
+                    '${record.successRate}% Success',
+                ].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(

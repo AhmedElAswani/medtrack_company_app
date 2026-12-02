@@ -30,6 +30,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: _controller.query);
+    if (_controller.usesApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _controller.load());
+    }
   }
 
   @override
@@ -76,7 +79,22 @@ class _CustomersScreenState extends State<CustomersScreen> {
             onSelected: _controller.setFilter,
           ),
           const SizedBox(height: 12),
-          if (_controller.pageRecords.isEmpty)
+          if (_controller.error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
+              child: Column(
+                children: [
+                  const Icon(Icons.cloud_off_outlined, size: 36),
+                  const SizedBox(height: 8),
+                  Text(_controller.error!, textAlign: TextAlign.center),
+                  TextButton(
+                    onPressed: _controller.load,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+          else if (_controller.pageRecords.isEmpty)
             _EmptyCustomers(
               onClear: () {
                 _searchController.clear();
@@ -121,25 +139,36 @@ class _CustomersScreenState extends State<CustomersScreen> {
   Future<void> _addRecord() async {
     final record = await showDialog<CustomerRecord>(
       context: context,
-      builder: (_) => const CustomerFormDialog(),
+      builder: (_) => CustomerFormDialog(apiMode: _controller.usesApi),
     );
     if (record == null || !mounted) {
       return;
     }
-    _controller.add(record);
-    _showMessage('${record.name} added to customers.');
+    final created = await _controller.createApi(record);
+    _showMessage(
+      created
+          ? '${record.name} added to customers.'
+          : (_controller.error ?? 'Customer could not be added.'),
+    );
   }
 
   Future<void> _editRecord(CustomerRecord record) async {
     final updated = await showDialog<CustomerRecord>(
       context: context,
-      builder: (_) => CustomerFormDialog(initialRecord: record),
+      builder: (_) => CustomerFormDialog(
+        initialRecord: record,
+        apiMode: _controller.usesApi,
+      ),
     );
     if (updated == null || !mounted) {
       return;
     }
-    _controller.update(updated);
-    _showMessage('Customer details updated.');
+    final saved = await _controller.updateApi(updated);
+    _showMessage(
+      saved
+          ? 'Customer details updated.'
+          : (_controller.error ?? 'Customer could not be updated.'),
+    );
   }
 
   Future<void> _archiveRecord(CustomerRecord record) async {
@@ -163,8 +192,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
     if (confirmed != true || !mounted) {
       return;
     }
-    _controller.archive(record.id);
-    _showMessage('${record.name} archived.');
+    final deactivated = await _controller.deactivateApi(record);
+    _showMessage(
+      deactivated
+          ? '${record.name} deactivated.'
+          : (_controller.error ?? 'Customer could not be deactivated.'),
+    );
   }
 
   void _showMessage(String message) {

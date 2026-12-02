@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../controllers/customer_controller.dart';
 import '../../controllers/representative_controller.dart';
 import '../../controllers/task_controller.dart';
+import '../../controllers/medicine_controller.dart';
 import '../../models/task_record.dart';
 import '../../theme/app_colors.dart';
 import '../widgets/management_components.dart';
@@ -14,11 +15,13 @@ class TasksScreen extends StatefulWidget {
     required this.controller,
     required this.customerController,
     required this.representativeController,
+    required this.medicineController,
   });
 
   final TaskController controller;
   final CustomerController customerController;
   final RepresentativeController representativeController;
+  final MedicineController medicineController;
 
   @override
   State<TasksScreen> createState() => _TasksScreenState();
@@ -33,6 +36,12 @@ class _TasksScreenState extends State<TasksScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: _controller.query);
+    if (_controller.usesApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _controller.load();
+        widget.medicineController.load();
+      });
+    }
   }
 
   @override
@@ -80,44 +89,56 @@ class _TasksScreenState extends State<TasksScreen> {
             onSelected: _controller.setFilter,
           ),
           const SizedBox(height: 12),
-          if (_controller.pageRecords.isEmpty)
-            _EmptyTasks(
-              onClear: () {
-                _searchController.clear();
-                _controller.setQuery('');
-                _controller.setFilter(TaskFilter.all);
-              },
+          if (_controller.isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: CircularProgressIndicator()),
             )
-          else
-            for (final task in _controller.pageRecords)
-              _TaskCard(
-                key: ValueKey('task-${task.id}'),
-                task: task,
-                customerName: _controller.customerName(task),
-                representativeName: _controller.representativeName(task),
-                onEdit: () => _editTask(task),
-                onToggleComplete: () => _toggleComplete(task),
-                onArchive: () => _archiveTask(task),
-              ),
-          const SizedBox(height: 6),
-          DirectoryPagination(
-            rangeStart: _controller.rangeStart,
-            rangeEnd: _controller.rangeEnd,
-            total: _controller.filteredRecords.length,
-            currentPage: _controller.currentPage,
-            pageCount: _controller.pageCount,
-            onPageChanged: _controller.goToPage,
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 48,
-            child: FilledButton.icon(
-              key: const ValueKey('create-task'),
-              onPressed: _createTask,
-              icon: const Icon(Icons.add_task_rounded),
-              label: const Text('Create Task'),
+          else if (_controller.error != null)
+            _ApiErrorState(
+              message: _controller.error!,
+              onRetry: _controller.load,
+            )
+          else ...[
+            if (_controller.pageRecords.isEmpty)
+              _EmptyTasks(
+                onClear: () {
+                  _searchController.clear();
+                  _controller.setQuery('');
+                  _controller.setFilter(TaskFilter.all);
+                },
+              )
+            else
+              for (final task in _controller.pageRecords)
+                _TaskCard(
+                  key: ValueKey('task-${task.id}'),
+                  task: task,
+                  customerName: _controller.customerName(task),
+                  representativeName: _controller.representativeName(task),
+                  onEdit: () => _editTask(task),
+                  onToggleComplete: () => _toggleComplete(task),
+                  onArchive: () => _archiveTask(task),
+                ),
+            const SizedBox(height: 6),
+            DirectoryPagination(
+              rangeStart: _controller.rangeStart,
+              rangeEnd: _controller.rangeEnd,
+              total: _controller.filteredRecords.length,
+              currentPage: _controller.currentPage,
+              pageCount: _controller.pageCount,
+              onPageChanged: _controller.goToPage,
             ),
-          ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                key: const ValueKey('create-task'),
+                onPressed: _createTask,
+                icon: const Icon(Icons.add_task_rounded),
+                label: const Text('Create Task'),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -129,12 +150,18 @@ class _TasksScreenState extends State<TasksScreen> {
       builder: (_) => TaskFormDialog(
         customers: widget.customerController.records,
         representatives: widget.representativeController.records,
+        medicines: widget.medicineController.records,
+        apiMode: _controller.usesApi,
       ),
     );
     if (record == null || !mounted) {
       return;
     }
-    _controller.add(record);
+    final created = await _controller.create(record);
+    if (!created) {
+      _showMessage(_controller.error ?? 'Task could not be created.');
+      return;
+    }
     _searchController.clear();
     _controller.setQuery('');
     _controller.setFilter(TaskFilter.all);
@@ -150,24 +177,29 @@ class _TasksScreenState extends State<TasksScreen> {
         customers: widget.customerController.records,
         representatives: widget.representativeController.records,
         initialRecord: task,
+        medicines: widget.medicineController.records,
+        apiMode: _controller.usesApi,
       ),
     );
     if (updated == null || !mounted) {
       return;
     }
-    _controller.update(updated);
+    final saved = await _controller.updateTask(updated);
+    if (!saved) {
+      _showMessage(_controller.error ?? 'Task could not be updated.');
+      return;
+    }
     _showMessage('Task details updated.');
   }
 
   void _toggleComplete(TaskRecord task) {
+    if (_controller.usesApi) {
+      _showMessage('Task completion is managed through representative visits.');
+      return;
+    }
     _controller.setCompleted(
       task.id,
       isCompleted: task.status != TaskStatus.completed,
-    );
-    _showMessage(
-      task.status == TaskStatus.completed
-          ? 'Task marked as pending.'
-          : 'Task marked as completed.',
     );
   }
 
@@ -194,8 +226,54 @@ class _TasksScreenState extends State<TasksScreen> {
     if (confirmed != true || !mounted) {
       return;
     }
-    _controller.archive(task.id);
-    _showMessage('Task archived.');
+    if (!_controller.usesApi) {
+      _controller.archive(task.id);
+      _showMessage('Task archived.');
+      return;
+    }
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        final formKey = GlobalKey<FormState>();
+        final reasonController = TextEditingController();
+        return AlertDialog(
+          title: const Text('Cancellation reason'),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              key: const ValueKey('task-cancel-reason'),
+              controller: reasonController,
+              decoration: const InputDecoration(labelText: 'Reason'),
+              validator: (value) => (value ?? '').trim().isEmpty
+                  ? 'Enter a cancellation reason'
+                  : null,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() != true) return;
+                Navigator.pop(dialogContext, reasonController.text.trim());
+              },
+              child: const Text('Confirm'),
+            ),
+          ],
+        );
+      },
+    );
+    if (reason == null || !mounted) {
+      return;
+    }
+    final cancelled = await _controller.cancelTask(task, reason: reason);
+    _showMessage(
+      cancelled
+          ? 'Task cancelled.'
+          : (_controller.error ?? 'Task could not be cancelled.'),
+    );
   }
 
   void _showMessage(String message) {
@@ -394,6 +472,28 @@ class _TaskStatusChip extends StatelessWidget {
           fontSize: 10,
           fontWeight: FontWeight.w700,
         ),
+      ),
+    );
+  }
+}
+
+class _ApiErrorState extends StatelessWidget {
+  const _ApiErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Column(
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 36),
+          const SizedBox(height: 8),
+          Text(message, textAlign: TextAlign.center),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
       ),
     );
   }
