@@ -70,12 +70,17 @@ void main() {
 
       for (final section in [
         'tasks',
+        'visits',
+        'medicines',
         'performance',
         'notifications',
         'settings',
         'companyProfile',
       ]) {
-        await tester.tap(find.byKey(ValueKey('more-$section')));
+        final option = find.byKey(ValueKey('more-$section'));
+        await tester.ensureVisible(option);
+        await tester.pumpAndSettle();
+        await tester.tap(option);
         await tester.pumpAndSettle();
         final exception = tester.takeException();
         expect(exception, isNull, reason: 'Section: $section at $size');

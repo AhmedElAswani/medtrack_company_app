@@ -9,6 +9,7 @@ import '../../controllers/report_controller.dart';
 import '../../controllers/settings_controller.dart';
 import '../../controllers/task_controller.dart';
 import '../../controllers/medicine_controller.dart';
+import '../../controllers/visit_controller.dart';
 import '../../models/app_section.dart';
 import '../../models/customer_record.dart';
 import '../../models/representative_record.dart';
@@ -32,6 +33,8 @@ import '../screens/reports_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/tasks_screen.dart';
 import '../screens/medicines_screen.dart';
+import '../screens/visits_screen.dart';
+import '../screens/section_placeholder_screen.dart';
 import 'medtrack_brand.dart';
 
 class CompanyAppShell extends StatefulWidget {
@@ -62,6 +65,7 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
   late final NotificationController _notificationController;
   late final SettingsController _settingsController;
   late final MedicineController _medicineController;
+  VisitController? _visitController;
 
   @override
   void initState() {
@@ -106,6 +110,10 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _medicineController = MedicineController(
       repository: widget.companyRepository,
     );
+    final companyRepository = widget.companyRepository;
+    if (companyRepository != null) {
+      _visitController = VisitController(companyRepository: companyRepository);
+    }
     if (widget.companyRepository != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _representativeController.load();
@@ -131,6 +139,7 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     _notificationController.dispose();
     _settingsController.dispose();
     _medicineController.dispose();
+    _visitController?.dispose();
     super.dispose();
   }
 
@@ -271,6 +280,14 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
         representativeController: _representativeController,
         medicineController: _medicineController,
       ),
+      AppSection.visits =>
+        _visitController == null
+            ? SectionPlaceholderScreen(section: section)
+            : VisitsScreen(
+                controller: _visitController!,
+                representativeController: _representativeController,
+                customerController: _customerController,
+              ),
       AppSection.medicines => MedicinesScreen(controller: _medicineController),
       AppSection.reports => ReportsScreen(controller: _reportController),
       AppSection.performance => PerformanceScreen(
@@ -296,6 +313,9 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
     }
     return RepresentativeDetailsScreen(
       record: record,
+      companyRepository: widget.companyRepository,
+      medicineController: _medicineController,
+      isApiData: widget.companyRepository != null,
       onEdit: () => _editRepresentative(record),
       onArchive: () => _archiveRepresentative(record),
     );

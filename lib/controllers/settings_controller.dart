@@ -32,6 +32,9 @@ class SettingsController extends ChangeNotifier {
   String get companyName => _companyName;
   String get contactEmail => _contactEmail;
   String get contactPhone => _contactPhone;
+  String get address => _address;
+  String get licenseNumber => _licenseNumber;
+  String get timeZoneId => _timeZoneId;
   String get language => _language;
   String get reportFormat => _reportFormat;
   bool get emailNotifications => _emailNotifications;
@@ -74,6 +77,9 @@ class SettingsController extends ChangeNotifier {
     required String name,
     required String contactEmail,
     required String contactPhone,
+    String? address,
+    String? licenseNumber,
+    String? timeZoneId,
   }) async {
     final repository = companyRepository;
     if (repository == null) {
@@ -82,23 +88,33 @@ class SettingsController extends ChangeNotifier {
         contactEmail: contactEmail,
         contactPhone: contactPhone,
       );
+      if (address != null) _address = address;
+      if (licenseNumber != null) _licenseNumber = licenseNumber;
+      if (timeZoneId != null) _timeZoneId = timeZoneId;
+      notifyListeners();
       return true;
     }
     try {
       final profile = await repository.updateCompanyProfile(
         name: name,
-        timeZoneId: _timeZoneId,
+        timeZoneId: timeZoneId ?? _timeZoneId,
         contactEmail: contactEmail,
         contactPhone: contactPhone,
-        address: _address.isEmpty ? null : _address,
-        licenseNumber: _licenseNumber.isEmpty ? null : _licenseNumber,
+        address: address ?? (_address.isEmpty ? null : _address),
+        licenseNumber:
+            licenseNumber ?? (_licenseNumber.isEmpty ? null : _licenseNumber),
       );
       _companyName = profile.name;
       _contactEmail = profile.contactEmail ?? '';
       _contactPhone = profile.contactPhone ?? '';
+      _address = profile.address ?? '';
+      _licenseNumber = profile.licenseNumber ?? '';
+      _timeZoneId = profile.timeZoneId;
       notifyListeners();
       return true;
-    } catch (_) {
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
       return false;
     }
   }

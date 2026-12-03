@@ -18,13 +18,15 @@ The app connects to the ASP.NET Core API. The default base URL is
 flutter run -d windows --dart-define=MEDTRACK_API_BASE_URL=http://127.0.0.1:5097
 ```
 
-## Backend integration dependencies
+## Backend integration
 
-The current ASP.NET Core contract provides CompanyAdmin endpoints for
-authentication, representatives, clients, medicines, tasks, and reports.
+The authenticated Company Admin app uses the ASP.NET Core API for login,
+session refresh and logout, representatives, clients, medicines, tasks,
+dashboard statistics, visit history and details, reports and review actions,
+performance analytics, notifications, company profile and preferences,
+password changes, and two-factor authentication. API failures are surfaced in
+the relevant screen rather than replaced with production mock data.
 
-Dashboard statistics, visit monitoring, performance analytics,
-notifications/read status, company profile operations, preferences,
-password change, two-factor authentication, and refresh tokens are not
-present in the verified API contract. These areas use explicit unavailable
-states in the authenticated app rather than fake data or simulated success.
+The API base URL defaults to `http://127.0.0.1:5097` and can be overridden with
+`MEDTRACK_API_BASE_URL` as shown above. The app requires a reachable backend and
+an authorized Company Admin account for authenticated workflows.

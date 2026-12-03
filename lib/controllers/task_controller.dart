@@ -116,6 +116,7 @@ class TaskController extends ChangeNotifier {
             final completed =
                 task.status.toLowerCase() == 'completed' ||
                 task.visitStatus?.toLowerCase() == 'completed';
+            final cancelled = task.status.toLowerCase() == 'cancelled';
             final medicineName = task.medicines.isEmpty
                 ? 'Task'
                 : task.medicines.map((medicine) => medicine.name).join(', ');
@@ -126,6 +127,7 @@ class TaskController extends ChangeNotifier {
               medicine: medicineName,
               dueDate: scheduledDate,
               isCompleted: completed,
+              isCancelled: cancelled,
               customerName: task.clientName,
               representativeName: task.representativeName,
               medicineIds: task.medicines

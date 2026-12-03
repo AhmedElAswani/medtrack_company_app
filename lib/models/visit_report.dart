@@ -30,6 +30,10 @@ class VisitReport {
     required this.feedback,
     this.status = ReportStatus.pending,
     this.revisionNote,
+    this.notes,
+    this.evaluationScore,
+    this.evaluationComment,
+    this.versionNumber = 1,
   });
 
   final String id;
@@ -41,11 +45,19 @@ class VisitReport {
   final String feedback;
   final ReportStatus status;
   final String? revisionNote;
+  final String? notes;
+  final int? evaluationScore;
+  final String? evaluationComment;
+  final int versionNumber;
 
   VisitReport copyWith({
     ReportStatus? status,
     String? revisionNote,
     bool clearRevisionNote = false,
+    String? notes,
+    int? evaluationScore,
+    String? evaluationComment,
+    int? versionNumber,
   }) {
     return VisitReport(
       id: id,
@@ -59,6 +71,10 @@ class VisitReport {
       revisionNote: clearRevisionNote
           ? null
           : revisionNote ?? this.revisionNote,
+      notes: notes ?? this.notes,
+      evaluationScore: evaluationScore ?? this.evaluationScore,
+      evaluationComment: evaluationComment ?? this.evaluationComment,
+      versionNumber: versionNumber ?? this.versionNumber,
     );
   }
 }

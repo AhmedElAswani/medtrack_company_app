@@ -187,6 +187,62 @@ void main() {
     controller.dispose();
   });
 
+  test(
+    'logout revokes the rotated refresh token before clearing the session',
+    () async {
+      final expiredToken = jwtForClaims({
+        'sub': 'admin-1',
+        'exp':
+            DateTime.now()
+                .subtract(const Duration(minutes: 1))
+                .millisecondsSinceEpoch ~/
+            1000,
+      }, 'expired');
+      final adapter = QueueAdapter([
+        jsonResponse(
+          200,
+          jsonEncode({
+            'accessToken': jwtForSubject('admin-1', 'fresh'),
+            'tokenType': 'Bearer',
+            'expiresIn': 900,
+            'refreshToken': 'rotated-refresh-token',
+            'refreshExpiresIn': 2592000,
+          }),
+        ),
+        jsonResponse(200, '{}'),
+      ]);
+      final storage = TokenStorage(storage: MemorySecureStore());
+      await storage.saveSession(
+        accessToken: expiredToken,
+        tokenType: 'Bearer',
+        expiresIn: 1,
+        refreshToken: 'expired-access-valid-refresh',
+        refreshExpiresIn: 3600,
+      );
+      final client = ApiClient(
+        tokenStorage: storage,
+        baseUrl: 'http://localhost',
+        dioOverride: Dio()..httpClientAdapter = adapter,
+      );
+      final repository = AuthRepository(
+        apiClient: client,
+        tokenStorage: storage,
+      );
+
+      await repository.logoutApi();
+
+      expect(adapter.requests.map((request) => request.uri.path), [
+        '/api/Auth/refresh',
+        '/api/Auth/logout',
+      ]);
+      expect(adapter.requests.last.data, {
+        'refreshToken': 'rotated-refresh-token',
+      });
+      expect(await storage.readAccessToken(), isNull);
+      expect(await storage.readRefreshToken(), isNull);
+    },
+  );
+
   test('company DTOs parse 2FA status and performance trend responses', () {
     final user = CurrentUser.fromJson({
       'id': 'admin-1',

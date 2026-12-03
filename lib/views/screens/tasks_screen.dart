@@ -361,34 +361,35 @@ class _TaskCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                PopupMenuButton<String>(
-                  key: ValueKey('task-actions-${task.id}'),
-                  tooltip: 'Task actions',
-                  onSelected: (action) {
-                    if (action == 'edit') {
-                      onEdit();
-                    } else if (action == 'toggle') {
-                      onToggleComplete();
-                    } else if (action == 'archive') {
-                      onArchive();
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(
-                      value: 'toggle',
-                      child: Text(
-                        task.status == TaskStatus.completed
-                            ? 'Mark pending'
-                            : 'Mark completed',
+                if (task.status != TaskStatus.cancelled)
+                  PopupMenuButton<String>(
+                    key: ValueKey('task-actions-${task.id}'),
+                    tooltip: 'Task actions',
+                    onSelected: (action) {
+                      if (action == 'edit') {
+                        onEdit();
+                      } else if (action == 'toggle') {
+                        onToggleComplete();
+                      } else if (action == 'archive') {
+                        onArchive();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      PopupMenuItem(
+                        value: 'toggle',
+                        child: Text(
+                          task.status == TaskStatus.completed
+                              ? 'Mark pending'
+                              : 'Mark completed',
+                        ),
                       ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'archive',
-                      child: Text('Archive'),
-                    ),
-                  ],
-                ),
+                      const PopupMenuItem(
+                        value: 'archive',
+                        child: Text('Archive'),
+                      ),
+                    ],
+                  ),
               ],
             ),
             Text(
@@ -455,6 +456,11 @@ class _TaskStatusChip extends StatelessWidget {
       ),
       TaskStatus.completed => (
         'Completed',
+        AppColors.secondaryText,
+        AppColors.canvas,
+      ),
+      TaskStatus.cancelled => (
+        'Cancelled',
         AppColors.secondaryText,
         AppColors.canvas,
       ),

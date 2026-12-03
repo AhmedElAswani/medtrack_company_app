@@ -60,6 +60,10 @@ class ApiClient {
               final response = await dio.fetch<dynamic>(requestOptions);
               handler.resolve(response);
             } on DioException catch (retryError) {
+              if (retryError.response?.statusCode == 401) {
+                await _tokenStorage.clearAccessToken();
+                _onUnauthorized?.call();
+              }
               handler.next(retryError);
             }
           }
@@ -103,6 +107,14 @@ class ApiClient {
           try {
             refreshed = await refreshFuture;
           } on ApiFailure {
+            if (identical(_refreshFuture, refreshFuture)) {
+              _refreshFuture = null;
+            }
+            await _tokenStorage.clearAccessToken();
+            _onUnauthorized?.call();
+            handler.next(error);
+            return;
+          } on FormatException {
             if (identical(_refreshFuture, refreshFuture)) {
               _refreshFuture = null;
             }

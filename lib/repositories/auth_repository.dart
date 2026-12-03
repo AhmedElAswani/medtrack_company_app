@@ -78,17 +78,32 @@ class AuthRepository {
   }
 
   Future<void> logoutApi() async {
-    final refreshToken = await _tokenStorage.readRefreshToken();
-    if (refreshToken != null && refreshToken.isNotEmpty) {
-      try {
+    var refreshToken = await _tokenStorage.readRefreshToken();
+    try {
+      final accessToken = await _tokenStorage.readAccessToken();
+      if (refreshToken != null &&
+          refreshToken.isNotEmpty &&
+          (accessToken == null || await _tokenStorage.isAccessTokenExpired())) {
+        final refreshed = await refreshSession();
+        refreshToken = refreshed?.refreshToken;
+      }
+
+      final currentAccessToken = await _tokenStorage.readAccessToken();
+      if (refreshToken != null &&
+          refreshToken.isNotEmpty &&
+          currentAccessToken != null &&
+          currentAccessToken.isNotEmpty) {
         await _apiClient.postVoid('/api/Auth/logout', {
           'refreshToken': refreshToken,
         });
-      } on ApiFailure {
-        // Local session cleanup must still succeed if the API is unavailable.
       }
+    } on ApiFailure {
+      // Local session cleanup must still succeed if the API is unavailable.
+    } on FormatException {
+      // Invalid server token responses must not prevent local sign-out.
+    } finally {
+      await logout();
     }
-    await logout();
   }
 
   Future<void> changePassword({

@@ -70,6 +70,12 @@ class _ReportDetailsDialogState extends State<ReportDetailsDialog> {
                     .formatMediumDate(report.visitDate),
                 icon: Icons.calendar_today_outlined,
               ),
+              if (widget.apiMode)
+                _DetailLine(
+                  label: 'Report Version',
+                  value: '${report.versionNumber}',
+                  icon: Icons.history_rounded,
+                ),
               const Divider(height: 20),
               _DetailSection(label: 'Visit Summary', value: report.summary),
               const SizedBox(height: 12),
@@ -78,10 +84,25 @@ class _ReportDetailsDialogState extends State<ReportDetailsDialog> {
                 value: report.productsDiscussed,
               ),
               const SizedBox(height: 12),
-              _DetailSection(
-                label: 'Customer Feedback',
-                value: report.feedback,
-              ),
+              _DetailSection(label: 'Next Step', value: report.feedback),
+              if (report.notes?.isNotEmpty == true) ...[
+                const SizedBox(height: 12),
+                _DetailSection(label: 'Visit Notes', value: report.notes!),
+              ],
+              if (report.evaluationScore != null) ...[
+                const SizedBox(height: 12),
+                _DetailSection(
+                  label: 'Evaluation Score',
+                  value: '${report.evaluationScore} / 5',
+                ),
+              ],
+              if (report.evaluationComment?.isNotEmpty == true) ...[
+                const SizedBox(height: 12),
+                _DetailSection(
+                  label: 'Evaluation Comment',
+                  value: report.evaluationComment!,
+                ),
+              ],
               if (report.revisionNote != null) ...[
                 const SizedBox(height: 12),
                 _DetailSection(

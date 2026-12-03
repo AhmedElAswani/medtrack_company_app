@@ -86,11 +86,13 @@ class ReportController extends ChangeNotifier {
               id: report.reportId.toString(),
               representativeName: report.representativeName,
               customerName: report.customerName,
-              visitDate: report.submittedAt,
+              visitDate: report.visitStartedAt,
               summary: report.summary,
-              productsDiscussed: report.notes?.isNotEmpty == true
-                  ? report.notes!
-                  : 'None',
+              productsDiscussed: report.medicines.isEmpty
+                  ? 'None listed'
+                  : report.medicines
+                        .map((medicine) => medicine.name)
+                        .join(', '),
               feedback: report.nextStep ?? '',
               status: switch (report.status.toLowerCase()) {
                 'approved' => ReportStatus.approved,
@@ -99,6 +101,10 @@ class ReportController extends ChangeNotifier {
                 _ => ReportStatus.pending,
               },
               revisionNote: report.reviewComment,
+              notes: report.notes,
+              evaluationScore: report.evaluationScore,
+              evaluationComment: report.evaluationComment,
+              versionNumber: report.versionNumber,
             ),
           ),
         );

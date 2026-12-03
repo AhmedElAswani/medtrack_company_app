@@ -376,6 +376,14 @@ class CompanyRepository {
     );
   }
 
+  Future<VisitDto> getVisit(int visitId) {
+    return _apiClient.get<VisitDto>(
+      '/api/company-admin/visits/$visitId',
+      parser: (data) =>
+          VisitDto.fromJson(Map<String, dynamic>.from(data as Map)),
+    );
+  }
+
   Future<List<PerformanceDto>> getPerformance({
     DateTime? startDate,
     DateTime? endDate,

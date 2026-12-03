@@ -64,12 +64,11 @@ class PerformanceController extends ChangeNotifier {
         startDate: _startDate,
         endDate: _endDate,
       );
-      final date = _dateOnly(DateTime.now());
       _entries = rows
           .map(
             (row) => PerformanceEntry(
               representativeName: row.representativeName,
-              date: date,
+              date: _startDate,
               visits: row.totalVisits,
               onTimeVisits: (row.onTimeRate * row.totalVisits / 100).round(),
               averageRating: row.averageRating,

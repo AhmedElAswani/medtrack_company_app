@@ -65,7 +65,9 @@ class CompanyProfileScreen extends StatelessWidget {
                   _ProfileDetail(
                     icon: Icons.badge_outlined,
                     label: 'License No.',
-                    value: controller.apiMode ? 'Unavailable' : 'Not available',
+                    value: controller.licenseNumber.isEmpty
+                        ? 'Not provided'
+                        : controller.licenseNumber,
                   ),
                   const Divider(height: 22),
                   _ProfileDetail(
@@ -83,7 +85,15 @@ class CompanyProfileScreen extends StatelessWidget {
                   _ProfileDetail(
                     icon: Icons.location_on_outlined,
                     label: 'Address',
-                    value: controller.apiMode ? 'Unavailable' : 'Not available',
+                    value: controller.address.isEmpty
+                        ? 'Not provided'
+                        : controller.address,
+                  ),
+                  const Divider(height: 22),
+                  _ProfileDetail(
+                    icon: Icons.schedule_outlined,
+                    label: 'Time Zone',
+                    value: controller.timeZoneId,
                   ),
                 ],
               ),

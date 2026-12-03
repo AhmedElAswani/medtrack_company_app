@@ -59,6 +59,21 @@ class SettingsScreen extends StatelessWidget {
                   value: controller.contactPhone,
                   keyName: 'company-setting-phone',
                 ),
+                _InformationRow(
+                  label: 'Address',
+                  value: controller.address,
+                  keyName: 'company-setting-address',
+                ),
+                _InformationRow(
+                  label: 'License',
+                  value: controller.licenseNumber,
+                  keyName: 'company-setting-license',
+                ),
+                _InformationRow(
+                  label: 'Time Zone',
+                  value: controller.timeZoneId,
+                  keyName: 'company-setting-time-zone',
+                ),
                 const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
@@ -297,6 +312,9 @@ class SettingsScreen extends StatelessWidget {
         name: controller.companyName,
         email: controller.contactEmail,
         phone: controller.contactPhone,
+        address: controller.address,
+        licenseNumber: controller.licenseNumber,
+        timeZoneId: controller.timeZoneId,
       ),
     );
     if (information == null) {
@@ -306,6 +324,9 @@ class SettingsScreen extends StatelessWidget {
       name: information.name,
       contactEmail: information.email,
       contactPhone: information.phone,
+      address: information.address,
+      licenseNumber: information.licenseNumber,
+      timeZoneId: information.timeZoneId,
     );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -587,11 +608,17 @@ class _CompanyInformation {
     required this.name,
     required this.email,
     required this.phone,
+    required this.address,
+    required this.licenseNumber,
+    required this.timeZoneId,
   });
 
   final String name;
   final String email;
   final String phone;
+  final String address;
+  final String licenseNumber;
+  final String timeZoneId;
 }
 
 class _CompanyInformationDialog extends StatefulWidget {
@@ -599,11 +626,17 @@ class _CompanyInformationDialog extends StatefulWidget {
     required this.name,
     required this.email,
     required this.phone,
+    required this.address,
+    required this.licenseNumber,
+    required this.timeZoneId,
   });
 
   final String name;
   final String email;
   final String phone;
+  final String address;
+  final String licenseNumber;
+  final String timeZoneId;
 
   @override
   State<_CompanyInformationDialog> createState() =>
@@ -615,6 +648,9 @@ class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
   late final TextEditingController _nameController;
   late final TextEditingController _emailController;
   late final TextEditingController _phoneController;
+  late final TextEditingController _addressController;
+  late final TextEditingController _licenseController;
+  late final TextEditingController _timeZoneController;
 
   @override
   void initState() {
@@ -622,6 +658,9 @@ class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
     _nameController = TextEditingController(text: widget.name);
     _emailController = TextEditingController(text: widget.email);
     _phoneController = TextEditingController(text: widget.phone);
+    _addressController = TextEditingController(text: widget.address);
+    _licenseController = TextEditingController(text: widget.licenseNumber);
+    _timeZoneController = TextEditingController(text: widget.timeZoneId);
   }
 
   @override
@@ -629,6 +668,9 @@ class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
     _nameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
+    _addressController.dispose();
+    _licenseController.dispose();
+    _timeZoneController.dispose();
     super.dispose();
   }
 
@@ -666,6 +708,30 @@ class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
                   decoration: const InputDecoration(labelText: 'Phone'),
                   validator: _required,
                 ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  key: const ValueKey('company-address-input'),
+                  controller: _addressController,
+                  decoration: const InputDecoration(labelText: 'Address'),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  key: const ValueKey('company-license-input'),
+                  controller: _licenseController,
+                  decoration: const InputDecoration(
+                    labelText: 'License Number',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  key: const ValueKey('company-time-zone-input'),
+                  controller: _timeZoneController,
+                  decoration: const InputDecoration(
+                    labelText: 'Time Zone ID',
+                    hintText: 'e.g. Africa/Cairo',
+                  ),
+                  validator: _required,
+                ),
               ],
             ),
           ),
@@ -688,6 +754,9 @@ class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
                 name: _nameController.text.trim(),
                 email: _emailController.text.trim(),
                 phone: _phoneController.text.trim(),
+                address: _addressController.text.trim(),
+                licenseNumber: _licenseController.text.trim(),
+                timeZoneId: _timeZoneController.text.trim(),
               ),
             );
           },

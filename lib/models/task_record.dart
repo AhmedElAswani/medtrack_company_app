@@ -1,6 +1,6 @@
-enum TaskStatus { pending, overdue, completed }
+enum TaskStatus { pending, overdue, completed, cancelled }
 
-enum TaskFilter { all, pending, overdue, completed }
+enum TaskFilter { all, pending, overdue, completed, cancelled }
 
 class TaskRecord {
   const TaskRecord({
@@ -10,6 +10,7 @@ class TaskRecord {
     required this.medicine,
     required this.dueDate,
     this.isCompleted = false,
+    this.isCancelled = false,
     this.archived = false,
     this.customerName,
     this.representativeName,
@@ -22,12 +23,16 @@ class TaskRecord {
   final String medicine;
   final DateTime dueDate;
   final bool isCompleted;
+  final bool isCancelled;
   final bool archived;
   final String? customerName;
   final String? representativeName;
   final List<int> medicineIds;
 
   TaskStatus get status {
+    if (isCancelled) {
+      return TaskStatus.cancelled;
+    }
     if (isCompleted) {
       return TaskStatus.completed;
     }
@@ -46,6 +51,7 @@ class TaskRecord {
     String? medicine,
     DateTime? dueDate,
     bool? isCompleted,
+    bool? isCancelled,
     bool? archived,
     String? customerName,
     String? representativeName,
@@ -58,6 +64,7 @@ class TaskRecord {
       medicine: medicine ?? this.medicine,
       dueDate: dueDate ?? this.dueDate,
       isCompleted: isCompleted ?? this.isCompleted,
+      isCancelled: isCancelled ?? this.isCancelled,
       archived: archived ?? this.archived,
       customerName: customerName ?? this.customerName,
       representativeName: representativeName ?? this.representativeName,
@@ -72,5 +79,6 @@ extension TaskFilterLabel on TaskFilter {
     TaskFilter.pending => 'Pending',
     TaskFilter.overdue => 'Overdue',
     TaskFilter.completed => 'Completed',
+    TaskFilter.cancelled => 'Cancelled',
   };
 }
