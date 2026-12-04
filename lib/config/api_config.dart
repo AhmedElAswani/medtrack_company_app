@@ -1,12 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiConfig {
   static const baseUrlKey = 'medtrack_api_base_url';
   static const rememberEmailKey = 'medtrack_remember_email';
-  static const defaultBaseUrl = 'http://127.0.0.1:5097';
   static const dartDefineBaseUrl = String.fromEnvironment(
     'MEDTRACK_API_BASE_URL',
   );
+
+  static String get defaultBaseUrl =>
+      defaultTargetPlatform == TargetPlatform.android
+      ? 'http://10.0.2.2:5098'
+      : 'http://127.0.0.1:5098';
 
   static Future<String> loadBaseUrl() async {
     if (dartDefineBaseUrl.isNotEmpty) {
