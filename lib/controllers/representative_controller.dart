@@ -36,6 +36,10 @@ class RepresentativeController extends ChangeNotifier {
   String? _error;
   bool get isLoading => _isLoading;
   String? get error => _error;
+  String? _invitationNotice;
+  String? _manualInvitationUrl;
+  String? get invitationNotice => _invitationNotice;
+  String? get manualInvitationUrl => _manualInvitationUrl;
   List<RepresentativeRecord> get records => List.unmodifiable(_records);
   List<RepresentativeRecord> get assignableRecords =>
       _records.where((record) => !record.archived).toList(growable: false);
@@ -129,21 +133,55 @@ class RepresentativeController extends ChangeNotifier {
   Future<bool> createApi({
     required String email,
     required String fullName,
-    required String initialPassword,
     String? phoneNumber,
   }) async {
     if (_companyRepository == null) {
       return false;
     }
+    _error = null;
+    _invitationNotice = null;
+    _manualInvitationUrl = null;
     try {
       final data = await _companyRepository.createRepresentative(
         email: email,
         fullName: fullName,
-        initialPassword: initialPassword,
         phoneNumber: phoneNumber,
       );
-      _upsertApiRecord(_fromApi(data));
+      _invitationNotice = _deliveryMessage(data.deliveryStatus);
+      _manualInvitationUrl = data.manualInvitationUrl;
+      _upsertApiRecord(
+        RepresentativeRecord(
+          id: data.userId,
+          name: data.fullName,
+          phone: data.phoneNumber ?? '',
+          email: data.email ?? '',
+          city: '',
+          isActive: data.isActive,
+          visits: 0,
+          successRate: 0,
+          rating: 0,
+          invitationPending: data.isInvitationPending,
+        ),
+      );
       await load();
+      return true;
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> resendInvitationApi(RepresentativeRecord record) async {
+    final repository = _companyRepository;
+    if (repository == null) return false;
+    _error = null;
+    _invitationNotice = null;
+    _manualInvitationUrl = null;
+    try {
+      final result = await repository.resendRepresentativeInvitation(record.id);
+      _invitationNotice = _deliveryMessage(result.deliveryStatus);
+      _manualInvitationUrl = result.manualInvitationUrl;
       return true;
     } catch (error) {
       _error = error.toString();
@@ -222,8 +260,15 @@ class RepresentativeController extends ChangeNotifier {
           : (performance.completedVisits * 100 / performance.totalVisits)
                 .round(),
       rating: performance?.averageRating ?? 0,
+      invitationPending: data.isInvitationPending,
     );
   }
+
+  String _deliveryMessage(String status) => switch (status) {
+    'sent' => 'Invitation email sent to the representative.',
+    'manualRequired' => 'Invitation created. Email delivery is not configured; use the manual link if shown.',
+    _ => 'Invitation created, but the email could not be sent.',
+  };
 
   PerformanceDto? _performanceOf(RepresentativeRecord record) {
     final visits = record.visits ?? 0;

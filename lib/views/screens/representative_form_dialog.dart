@@ -7,11 +7,11 @@ class RepresentativeFormDialog extends StatefulWidget {
   const RepresentativeFormDialog({
     super.key,
     this.initialRecord,
-    this.requireInitialPassword = false,
+    this.apiMode = false,
   });
 
   final RepresentativeRecord? initialRecord;
-  final bool requireInitialPassword;
+  final bool apiMode;
 
   @override
   State<RepresentativeFormDialog> createState() =>
@@ -24,7 +24,6 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
   late final TextEditingController _phoneController;
   late final TextEditingController _emailController;
   late final TextEditingController _cityController;
-  late final TextEditingController _passwordController;
   late bool _isActive;
 
   bool get _isEditing => widget.initialRecord != null;
@@ -37,7 +36,6 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
     _phoneController = TextEditingController(text: record?.phone ?? '');
     _emailController = TextEditingController(text: record?.email ?? '');
     _cityController = TextEditingController(text: record?.city ?? '');
-    _passwordController = TextEditingController();
     _isActive = record?.isActive ?? true;
   }
 
@@ -47,7 +45,6 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
     _phoneController.dispose();
     _emailController.dispose();
     _cityController.dispose();
-    _passwordController.dispose();
     super.dispose();
   }
 
@@ -74,10 +71,10 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
                 _field(
                   key: const ValueKey('rep-phone'),
                   controller: _phoneController,
-                  label: 'Phone',
+                  label: widget.apiMode ? 'Phone (optional)' : 'Phone',
                   icon: Icons.phone_outlined,
                   keyboardType: TextInputType.phone,
-                  validator: _required,
+                  validator: widget.apiMode ? _optional : _required,
                 ),
                 const SizedBox(height: 12),
                 _field(
@@ -89,36 +86,30 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
                   validator: _validateEmail,
                 ),
                 const SizedBox(height: 12),
-                _field(
-                  key: const ValueKey('rep-city'),
-                  controller: _cityController,
-                  label: 'City',
-                  icon: Icons.location_on_outlined,
-                  validator: _required,
-                ),
-                if (!_isEditing && widget.requireInitialPassword) ...[
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    key: const ValueKey('rep-password'),
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Initial Password',
-                      prefixIcon: Icon(Icons.lock_outline_rounded),
+                if (widget.apiMode)
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'The representative will activate their account after setting a password from the invitation link.',
                     ),
-                    validator: (value) => (value ?? '').length < 6
-                        ? 'Password must be at least 6 characters'
-                        : null,
+                  ),
+                if (!widget.apiMode) ...[
+                  _field(
+                    key: const ValueKey('rep-city'),
+                    controller: _cityController,
+                    label: 'City',
+                    icon: Icons.location_on_outlined,
+                    validator: _required,
+                  ),
+                  SwitchListTile(
+                    key: const ValueKey('rep-active'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Active representative'),
+                    value: _isActive,
+                    activeTrackColor: AppColors.green,
+                    onChanged: (value) => setState(() => _isActive = value),
                   ),
                 ],
-                SwitchListTile(
-                  key: const ValueKey('rep-active'),
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Active representative'),
-                  value: _isActive,
-                  activeTrackColor: AppColors.green,
-                  onChanged: (value) => setState(() => _isActive = value),
-                ),
               ],
             ),
           ),
@@ -165,6 +156,8 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
     return null;
   }
 
+  String? _optional(String? value) => null;
+
   String? _validateEmail(String? value) {
     if (_required(value) != null) {
       return 'Enter an email address';
@@ -192,7 +185,7 @@ class _RepresentativeFormDialogState extends State<RepresentativeFormDialog> {
         visits: record?.visits ?? 0,
         successRate: record?.successRate ?? 0,
         rating: record?.rating ?? 0,
-        initialPassword: _isEditing ? null : _passwordController.text,
+        invitationPending: record?.invitationPending ?? false,
       ),
     );
   }

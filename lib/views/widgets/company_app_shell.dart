@@ -355,7 +355,7 @@ class _CompanyAppShellState extends State<CompanyAppShell> {
       context: context,
       builder: (_) => RepresentativeFormDialog(
         initialRecord: record,
-        requireInitialPassword: widget.companyRepository != null,
+        apiMode: widget.companyRepository != null,
       ),
     );
     if (updated == null || !mounted) {

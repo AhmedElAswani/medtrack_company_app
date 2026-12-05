@@ -3,6 +3,7 @@ class RepresentativeDto {
     required this.userId,
     required this.fullName,
     required this.isActive,
+    this.isInvitationPending = false,
     this.email,
     this.phoneNumber,
     this.employeeCode,
@@ -14,6 +15,7 @@ class RepresentativeDto {
   final String? phoneNumber;
   final String? employeeCode;
   final bool isActive;
+  final bool isInvitationPending;
 
   factory RepresentativeDto.fromJson(Map<String, dynamic> json) {
     return RepresentativeDto(
@@ -23,8 +25,46 @@ class RepresentativeDto {
       phoneNumber: json['phoneNumber'] as String?,
       employeeCode: json['employeeCode'] as String?,
       isActive: json['isActive'] as bool,
+      isInvitationPending: json['isInvitationPending'] as bool? ?? false,
     );
   }
+}
+
+class RepresentativeInvitationDto {
+  const RepresentativeInvitationDto({
+    required this.userId,
+    required this.email,
+    required this.fullName,
+    required this.isActive,
+    required this.isInvitationPending,
+    required this.deliveryStatus,
+    this.phoneNumber,
+    this.employeeCode,
+    this.manualInvitationUrl,
+  });
+
+  final String userId;
+  final String? email;
+  final String fullName;
+  final String? phoneNumber;
+  final String? employeeCode;
+  final bool isActive;
+  final bool isInvitationPending;
+  final String deliveryStatus;
+  final String? manualInvitationUrl;
+
+  factory RepresentativeInvitationDto.fromJson(Map<String, dynamic> json) =>
+      RepresentativeInvitationDto(
+        userId: json['userId'] as String,
+        email: json['email'] as String?,
+        fullName: json['fullName'] as String,
+        phoneNumber: json['phoneNumber'] as String?,
+        employeeCode: json['employeeCode'] as String?,
+        isActive: json['isActive'] as bool,
+        isInvitationPending: json['isInvitationPending'] as bool,
+        deliveryStatus: json['deliveryStatus'] as String,
+        manualInvitationUrl: json['manualInvitationUrl'] as String?,
+      );
 }
 
 class DashboardDto {

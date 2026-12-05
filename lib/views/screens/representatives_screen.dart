@@ -111,6 +111,7 @@ class _RepresentativesScreenState extends State<RepresentativesScreen> {
                 onTap: () => widget.onOpenDetails(record),
                 onEdit: () => _editRecord(record),
                 onArchive: () => _archiveRecord(record),
+                onResendInvitation: () => _resendInvitation(record),
               ),
           const SizedBox(height: 6),
           DirectoryPagination(
@@ -139,8 +140,7 @@ class _RepresentativesScreenState extends State<RepresentativesScreen> {
   Future<void> _addRecord() async {
     final record = await showDialog<RepresentativeRecord>(
       context: context,
-      builder: (_) =>
-          RepresentativeFormDialog(requireInitialPassword: _controller.usesApi),
+      builder: (_) => RepresentativeFormDialog(apiMode: _controller.usesApi),
     );
     if (record == null || !mounted) {
       return;
@@ -149,19 +149,69 @@ class _RepresentativesScreenState extends State<RepresentativesScreen> {
       final created = await _controller.createApi(
         email: record.email,
         fullName: record.name,
-        initialPassword: record.initialPassword ?? '',
         phoneNumber: record.phone,
       );
-      _showMessage(
-        created
-            ? '${record.name} added to representatives.'
-            : (_controller.error ?? 'Representative could not be added.'),
-      );
+      if (!created) {
+        _showMessage(_controller.error ?? 'Representative could not be added.');
+      } else if (_controller.manualInvitationUrl != null) {
+        await _showManualInvitationLink(
+          _controller.invitationNotice ??
+              'Invitation created. Deliver this link securely.',
+          _controller.manualInvitationUrl!,
+        );
+      } else {
+        _showMessage(
+          _controller.invitationNotice ??
+              'Invitation created for ${record.name}.',
+        );
+      }
       return;
     }
     _controller.add(record);
     _showMessage('${record.name} added to representatives.');
   }
+
+  Future<void> _resendInvitation(RepresentativeRecord record) async {
+    final sent = await _controller.resendInvitationApi(record);
+    if (!mounted) return;
+    if (!sent) {
+      _showMessage(_controller.error ?? 'Invitation could not be resent.');
+    } else if (_controller.manualInvitationUrl != null) {
+      await _showManualInvitationLink(
+        _controller.invitationNotice ?? 'Invitation link is ready.',
+        _controller.manualInvitationUrl!,
+      );
+    } else {
+      _showMessage(
+        _controller.invitationNotice ?? 'Invitation request completed.',
+      );
+    }
+  }
+
+  Future<void> _showManualInvitationLink(String message, String url) =>
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Invitation created'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message),
+              const SizedBox(height: 12),
+              const Text('Share this one-time link only with the invitee:'),
+              const SizedBox(height: 8),
+              SelectableText(url),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
 
   Future<void> _editRecord(RepresentativeRecord record) async {
     final updated = await showDialog<RepresentativeRecord>(
@@ -227,12 +277,14 @@ class _RepresentativeListCard extends StatelessWidget {
     required this.onTap,
     required this.onEdit,
     required this.onArchive,
+    required this.onResendInvitation,
   });
 
   final RepresentativeRecord record;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onArchive;
+  final VoidCallback onResendInvitation;
 
   @override
   Widget build(BuildContext context) {
@@ -273,6 +325,18 @@ class _RepresentativeListCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 5),
+              if (record.invitationPending)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 5),
+                  child: Text(
+                    'Invitation pending',
+                    style: TextStyle(
+                      color: AppColors.teal,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               RecordStatusChip(isActive: record.isActive),
             ],
           ),
@@ -285,11 +349,18 @@ class _RepresentativeListCard extends StatelessWidget {
               onEdit();
             } else if (action == 'archive') {
               onArchive();
+            } else if (action == 'resend') {
+              onResendInvitation();
             }
           },
-          itemBuilder: (context) => const [
+          itemBuilder: (context) => [
             PopupMenuItem(value: 'edit', child: Text('Edit')),
             PopupMenuItem(value: 'archive', child: Text('Archive')),
+            if (record.invitationPending)
+              const PopupMenuItem(
+                value: 'resend',
+                child: Text('Resend invitation'),
+              ),
           ],
         ),
       ),

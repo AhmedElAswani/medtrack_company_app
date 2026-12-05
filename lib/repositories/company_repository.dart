@@ -19,24 +19,35 @@ class CompanyRepository {
     );
   }
 
-  Future<RepresentativeDto> createRepresentative({
+  Future<RepresentativeInvitationDto> createRepresentative({
     required String email,
     required String fullName,
-    required String initialPassword,
     String? phoneNumber,
     String? employeeCode,
   }) async {
-    return _apiClient.post<RepresentativeDto>(
+    return _apiClient.post<RepresentativeInvitationDto>(
       '/api/company-admin/representatives',
       {
         'email': email,
         'fullName': fullName,
-        'initialPassword': initialPassword,
         'phoneNumber': phoneNumber,
         'employeeCode': employeeCode,
       },
-      parser: (value) =>
-          RepresentativeDto.fromJson(Map<String, dynamic>.from(value as Map)),
+      parser: (value) => RepresentativeInvitationDto.fromJson(
+        Map<String, dynamic>.from(value as Map),
+      ),
+    );
+  }
+
+  Future<RepresentativeInvitationDto> resendRepresentativeInvitation(
+    String userId,
+  ) async {
+    return _apiClient.post<RepresentativeInvitationDto>(
+      '/api/company-admin/representatives/$userId/invitation',
+      const {},
+      parser: (value) => RepresentativeInvitationDto.fromJson(
+        Map<String, dynamic>.from(value as Map),
+      ),
     );
   }
 

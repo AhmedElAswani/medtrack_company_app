@@ -1,8 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medtrack_company_app/views/widgets/company_app_shell.dart';
+import 'package:medtrack_company_app/views/screens/representative_form_dialog.dart';
 
 void main() {
+  testWidgets('API representative invitation never asks for a password', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: RepresentativeFormDialog(apiMode: true)),
+      ),
+    );
+
+    expect(find.byKey(const ValueKey('rep-password')), findsNothing);
+    expect(find.text('Initial Password'), findsNothing);
+    expect(find.byKey(const ValueKey('rep-active')), findsNothing);
+    expect(
+      find.textContaining('activate their account after setting a password'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('representatives can be searched, filtered, and paged', (
     tester,
   ) async {
