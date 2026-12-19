@@ -50,24 +50,9 @@ class SettingsScreen extends StatelessWidget {
                   keyName: 'company-setting-name',
                 ),
                 _InformationRow(
-                  label: 'Contact Email',
-                  value: controller.contactEmail,
-                  keyName: 'company-setting-email',
-                ),
-                _InformationRow(
-                  label: 'Phone',
-                  value: controller.contactPhone,
-                  keyName: 'company-setting-phone',
-                ),
-                _InformationRow(
-                  label: 'Address',
-                  value: controller.address,
-                  keyName: 'company-setting-address',
-                ),
-                _InformationRow(
-                  label: 'License',
-                  value: controller.licenseNumber,
-                  keyName: 'company-setting-license',
+                  label: 'Status',
+                  value: controller.companyStatus,
+                  keyName: 'company-setting-active',
                 ),
                 _InformationRow(
                   label: 'Time Zone',
@@ -79,7 +64,9 @@ class SettingsScreen extends StatelessWidget {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     key: const ValueKey('edit-company-information'),
-                    onPressed: () => _editCompanyInformation(context),
+                    onPressed: controller.hasCompanyProfile
+                        ? () => _editCompanyInformation(context)
+                        : null,
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
@@ -138,7 +125,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   subtitle: const Text(
-                    'Receive important company updates by email.',
+                    'Saved for this account; email delivery is not configured.',
                     style: TextStyle(fontSize: 10),
                   ),
                   value: controller.emailNotifications,
@@ -176,7 +163,7 @@ class SettingsScreen extends StatelessWidget {
                   key: const ValueKey('task-reminders-setting'),
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
-                    'Task Reminders',
+                    'Task Notifications',
                     style: TextStyle(
                       color: AppColors.navy,
                       fontSize: 13,
@@ -184,7 +171,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   subtitle: const Text(
-                    'Get notified about due and overdue tasks.',
+                    'Task creation, assignment, updates, cancellations, and submitted visit reports.',
                     style: TextStyle(fontSize: 10),
                   ),
                   value: controller.taskReminders,
@@ -198,7 +185,7 @@ class SettingsScreen extends StatelessWidget {
                       SnackBar(
                         content: Text(
                           success
-                              ? 'Task reminder preference saved.'
+                              ? 'Task notification preference saved.'
                               : 'Preference could not be saved.',
                         ),
                       ),
@@ -310,10 +297,6 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (_) => _CompanyInformationDialog(
         name: controller.companyName,
-        email: controller.contactEmail,
-        phone: controller.contactPhone,
-        address: controller.address,
-        licenseNumber: controller.licenseNumber,
         timeZoneId: controller.timeZoneId,
       ),
     );
@@ -322,10 +305,6 @@ class SettingsScreen extends StatelessWidget {
     }
     final success = await controller.updateCompanyProfile(
       name: information.name,
-      contactEmail: information.email,
-      contactPhone: information.phone,
-      address: information.address,
-      licenseNumber: information.licenseNumber,
       timeZoneId: information.timeZoneId,
     );
     if (!context.mounted) return;
@@ -604,38 +583,19 @@ class _InformationRow extends StatelessWidget {
 }
 
 class _CompanyInformation {
-  const _CompanyInformation({
-    required this.name,
-    required this.email,
-    required this.phone,
-    required this.address,
-    required this.licenseNumber,
-    required this.timeZoneId,
-  });
+  const _CompanyInformation({required this.name, required this.timeZoneId});
 
   final String name;
-  final String email;
-  final String phone;
-  final String address;
-  final String licenseNumber;
   final String timeZoneId;
 }
 
 class _CompanyInformationDialog extends StatefulWidget {
   const _CompanyInformationDialog({
     required this.name,
-    required this.email,
-    required this.phone,
-    required this.address,
-    required this.licenseNumber,
     required this.timeZoneId,
   });
 
   final String name;
-  final String email;
-  final String phone;
-  final String address;
-  final String licenseNumber;
   final String timeZoneId;
 
   @override
@@ -646,30 +606,18 @@ class _CompanyInformationDialog extends StatefulWidget {
 class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
-  late final TextEditingController _emailController;
-  late final TextEditingController _phoneController;
-  late final TextEditingController _addressController;
-  late final TextEditingController _licenseController;
   late final TextEditingController _timeZoneController;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.name);
-    _emailController = TextEditingController(text: widget.email);
-    _phoneController = TextEditingController(text: widget.phone);
-    _addressController = TextEditingController(text: widget.address);
-    _licenseController = TextEditingController(text: widget.licenseNumber);
     _timeZoneController = TextEditingController(text: widget.timeZoneId);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
-    _addressController.dispose();
-    _licenseController.dispose();
     _timeZoneController.dispose();
     super.dispose();
   }
@@ -691,36 +639,6 @@ class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
                   controller: _nameController,
                   decoration: const InputDecoration(labelText: 'Company Name'),
                   validator: _required,
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  key: const ValueKey('company-email-input'),
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Contact Email'),
-                  validator: _emailValidator,
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  key: const ValueKey('company-phone-input'),
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Phone'),
-                  validator: _required,
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  key: const ValueKey('company-address-input'),
-                  controller: _addressController,
-                  decoration: const InputDecoration(labelText: 'Address'),
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  key: const ValueKey('company-license-input'),
-                  controller: _licenseController,
-                  decoration: const InputDecoration(
-                    labelText: 'License Number',
-                  ),
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
@@ -752,10 +670,6 @@ class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
               context,
               _CompanyInformation(
                 name: _nameController.text.trim(),
-                email: _emailController.text.trim(),
-                phone: _phoneController.text.trim(),
-                address: _addressController.text.trim(),
-                licenseNumber: _licenseController.text.trim(),
                 timeZoneId: _timeZoneController.text.trim(),
               ),
             );
@@ -768,16 +682,6 @@ class _CompanyInformationDialogState extends State<_CompanyInformationDialog> {
 
   String? _required(String? value) =>
       (value ?? '').trim().isEmpty ? 'This field is required' : null;
-
-  String? _emailValidator(String? value) {
-    if (_required(value) != null) {
-      return 'Enter an email address';
-    }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value!.trim())) {
-      return 'Enter a valid email address';
-    }
-    return null;
-  }
 }
 
 class _PasswordChangeValues {
@@ -922,8 +826,8 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                   controller: _newController,
                   label: 'New Password',
                   validator: (value) {
-                    if ((value ?? '').length < 8) {
-                      return 'Use at least 8 characters';
+                    if ((value ?? '').length < 10) {
+                      return 'Use at least 10 characters';
                     }
                     return null;
                   },

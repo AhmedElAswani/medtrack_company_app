@@ -16,6 +16,18 @@ class CompanyProfileScreen extends StatelessWidget {
         key: const ValueKey('section-companyProfile'),
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
         children: [
+          if (controller.isLoading)
+            const LinearProgressIndicator()
+          else if (controller.error != null)
+            Card(
+              child: ListTile(
+                title: Text(controller.error!),
+                trailing: TextButton(
+                  onPressed: controller.load,
+                  child: const Text('Retry'),
+                ),
+              ),
+            ),
           Card(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
@@ -45,9 +57,10 @@ class CompanyProfileScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Distribution Company',
-                    style: TextStyle(
+                  Text(
+                    controller.companyStatus,
+                    key: const ValueKey('company-profile-status'),
+                    style: const TextStyle(
                       color: AppColors.secondaryText,
                       fontSize: 13,
                     ),
@@ -63,37 +76,15 @@ class CompanyProfileScreen extends StatelessWidget {
               child: Column(
                 children: [
                   _ProfileDetail(
-                    icon: Icons.badge_outlined,
-                    label: 'License No.',
-                    value: controller.licenseNumber.isEmpty
-                        ? 'Not provided'
-                        : controller.licenseNumber,
-                  ),
-                  const Divider(height: 22),
-                  _ProfileDetail(
-                    icon: Icons.email_outlined,
-                    label: 'Contact Email',
-                    value: controller.contactEmail,
-                  ),
-                  const Divider(height: 22),
-                  _ProfileDetail(
-                    icon: Icons.phone_outlined,
-                    label: 'Phone',
-                    value: controller.contactPhone,
-                  ),
-                  const Divider(height: 22),
-                  _ProfileDetail(
-                    icon: Icons.location_on_outlined,
-                    label: 'Address',
-                    value: controller.address.isEmpty
-                        ? 'Not provided'
-                        : controller.address,
-                  ),
-                  const Divider(height: 22),
-                  _ProfileDetail(
                     icon: Icons.schedule_outlined,
                     label: 'Time Zone',
                     value: controller.timeZoneId,
+                  ),
+                  const Divider(height: 22),
+                  _ProfileDetail(
+                    icon: Icons.verified_outlined,
+                    label: 'Status',
+                    value: controller.companyStatus,
                   ),
                 ],
               ),

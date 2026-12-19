@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:medtrack_company_app/controllers/performance_controller.dart';
 import 'package:medtrack_company_app/controllers/report_controller.dart';
 import 'package:medtrack_company_app/controllers/visit_controller.dart';
+import 'package:medtrack_company_app/models/company_repository_dtos.dart';
 import 'package:medtrack_company_app/models/visit_report.dart';
 import 'package:medtrack_company_app/repositories/company_repository.dart';
 import 'package:medtrack_company_app/services/api_client.dart';
@@ -235,4 +236,101 @@ void main() {
       controller.dispose();
     },
   );
+
+  test(
+    'company settings and notifications use the Backend contracts',
+    () async {
+      adapter.bodies
+        ..clear()
+        ..add(
+          '{"id":7,"name":"Northstar Health","timeZoneId":"Africa/Cairo","isActive":true}',
+        )
+        ..add(
+          '{"id":7,"name":"Northstar Health","timeZoneId":"Africa/Cairo","isActive":true}',
+        )
+        ..add(
+          '{"language":"English","reportFormat":"PDF","emailNotifications":true,"taskNotifications":true}',
+        )
+        ..add(
+          '{"language":"Arabic","reportFormat":"PDF","emailNotifications":true,"taskNotifications":true}',
+        )
+        ..add(
+          '{"items":[{"id":18,"title":"Task assigned","message":"Task 18 was created and assigned.","category":"tasks","isRead":false,"createdAtUtc":"2026-12-17T10:00:00Z"}],"unreadCount":1,"page":2,"pageSize":5,"totalCount":6}',
+        )
+        ..add('{}')
+        ..add('{}');
+
+      final profile = await repository.getCompanyProfile();
+      expect(profile.name, 'Northstar Health');
+      expect(profile.timeZoneId, 'Africa/Cairo');
+      expect(profile.isActive, isTrue);
+
+      await repository.updateCompanyProfile(
+        name: profile.name,
+        timeZoneId: profile.timeZoneId,
+      );
+      expect(adapter.requests[1].data, {
+        'name': 'Northstar Health',
+        'timeZoneId': 'Africa/Cairo',
+      });
+
+      final defaults = await repository.getPreferences();
+      expect(defaults.language, 'English');
+      expect(defaults.taskNotifications, isTrue);
+      final updated = await repository.updatePreferences(language: 'Arabic');
+      expect(updated.language, 'Arabic');
+      expect(adapter.requests[3].data, {
+        'language': 'Arabic',
+        'reportFormat': null,
+        'emailNotifications': null,
+        'taskNotifications': null,
+      });
+
+      final notifications = await repository.listNotifications(
+        unread: true,
+        category: 'tasks',
+        page: 2,
+        pageSize: 5,
+      );
+      expect(notifications.items.single.id, 18);
+      expect(notifications.unreadCount, 1);
+      expect(adapter.requests[4].uri.queryParameters, {
+        'unread': 'true',
+        'category': 'tasks',
+        'page': '2',
+        'pageSize': '5',
+      });
+
+      await repository.markNotificationRead(18);
+      await repository.markAllNotificationsRead();
+      expect(
+        adapter.requests[5].uri.path,
+        '/api/company-admin/notifications/18/read',
+      );
+      expect(
+        adapter.requests[6].uri.path,
+        '/api/company-admin/notifications/read-all',
+      );
+    },
+  );
+
+  test('malformed settings and notifications fail instead of defaulting', () {
+    expect(
+      () => CompanyProfileDto.fromJson({'id': 7, 'name': 'Northstar'}),
+      throwsFormatException,
+    );
+    expect(
+      () => CompanyPreferenceDto.fromJson({
+        'language': 'Klingon',
+        'reportFormat': 'PDF',
+        'emailNotifications': true,
+        'taskNotifications': true,
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => NotificationPageDto.fromJson({'items': [], 'unreadCount': 0}),
+      throwsFormatException,
+    );
+  });
 }

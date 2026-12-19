@@ -20,10 +20,22 @@ void main() {
   test('API-mode settings do not start with demo company details', () {
     final controller = SettingsController(apiMode: true);
     expect(controller.companyName, isEmpty);
-    expect(controller.contactEmail, isEmpty);
-    expect(controller.contactPhone, isEmpty);
+    expect(controller.companyStatus, 'Unknown');
+    expect(controller.timeZoneId, isEmpty);
     controller.dispose();
   });
+
+  test(
+    'API-mode settings report missing repository instead of local success',
+    () async {
+      final controller = SettingsController(apiMode: true);
+
+      expect(await controller.load(), isFalse);
+      expect(controller.error, contains('API is unavailable'));
+      expect(await controller.updateLanguage('Arabic'), isFalse);
+      controller.dispose();
+    },
+  );
 
   testWidgets('settings update company details and preferences', (
     tester,
@@ -32,22 +44,23 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('edit-company-information')));
     await tester.pumpAndSettle();
 
+    expect(find.text('Contact Email'), findsNothing);
+    expect(find.text('Phone'), findsNothing);
+    expect(find.text('Address'), findsNothing);
+    expect(find.text('License Number'), findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('company-name-input')),
       'Northstar Health',
     );
     await tester.enterText(
-      find.byKey(const ValueKey('company-email-input')),
-      'admin@northstar.health',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('company-phone-input')),
-      '+1 555 120 0099',
+      find.byKey(const ValueKey('company-time-zone-input')),
+      'Africa/Cairo',
     );
     await tester.tap(find.byKey(const ValueKey('save-company-information')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('company-setting-name')), findsOneWidget);
     expect(find.text('Northstar Health'), findsOneWidget);
+    expect(find.text('Africa/Cairo'), findsOneWidget);
 
     await tester.ensureVisible(
       find.byKey(const ValueKey('email-notifications-setting')),
@@ -63,6 +76,14 @@ void main() {
           .value,
       isFalse,
     );
+    expect(find.text('Task Notifications'), findsOneWidget);
+    expect(
+      find.text(
+        'Task creation, assignment, updates, cancellations, and submitted visit reports.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('due or overdue'), findsNothing);
 
     await tester.ensureVisible(find.byKey(const ValueKey('setting-language')));
     await tester.pumpAndSettle();
@@ -103,7 +124,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('save-password')));
     await tester.pumpAndSettle();
     expect(find.text('Enter your current password'), findsOneWidget);
-    expect(find.text('Use at least 8 characters'), findsOneWidget);
+    expect(find.text('Use at least 10 characters'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('current-password')),

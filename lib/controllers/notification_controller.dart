@@ -82,7 +82,13 @@ class NotificationController extends ChangeNotifier {
 
   Future<void> load() async {
     final repository = companyRepository;
-    if (repository == null) return;
+    if (repository == null) {
+      if (apiMode) {
+        _error = 'Company notifications API is unavailable.';
+        notifyListeners();
+      }
+      return;
+    }
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -159,10 +165,17 @@ class NotificationController extends ChangeNotifier {
     if (_records[index].isRead) {
       return true;
     }
+    if (apiMode && companyRepository == null) {
+      _error = 'Company notifications API is unavailable.';
+      notifyListeners();
+      return false;
+    }
     if (companyRepository != null) {
       try {
         final notificationId = int.tryParse(id);
-        if (notificationId == null) return false;
+        if (notificationId == null) {
+          throw const FormatException('Notification ID must be an integer.');
+        }
         await companyRepository!.markNotificationRead(notificationId);
       } catch (error) {
         _error = error.toString();
@@ -181,6 +194,11 @@ class NotificationController extends ChangeNotifier {
   Future<bool> markAllRead() async {
     if (unreadCount == 0) {
       return true;
+    }
+    if (apiMode && companyRepository == null) {
+      _error = 'Company notifications API is unavailable.';
+      notifyListeners();
+      return false;
     }
     if (companyRepository != null) {
       try {

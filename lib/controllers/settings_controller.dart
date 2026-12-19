@@ -9,15 +9,14 @@ class SettingsController extends ChangeNotifier {
     this.companyRepository,
     this.authRepository,
   }) : _companyName = apiMode ? '' : 'ABC Pharma',
-       _contactEmail = apiMode ? '' : 'admin@abcpharma.com',
-       _contactPhone = apiMode ? '' : '+20 2 2345 6789';
+       _isCompanyActive = apiMode ? null : true,
+       _timeZoneId = apiMode ? '' : 'UTC';
 
   final bool apiMode;
   final CompanyRepository? companyRepository;
   final AuthRepository? authRepository;
   String _companyName;
-  String _contactEmail;
-  String _contactPhone;
+  bool? _isCompanyActive;
   String _language = 'English';
   String _reportFormat = 'PDF';
   bool _emailNotifications = true;
@@ -25,15 +24,15 @@ class SettingsController extends ChangeNotifier {
   bool _twoFactorEnabled = false;
   bool _isLoading = false;
   String? _error;
-  String _timeZoneId = 'UTC';
-  String _address = '';
-  String _licenseNumber = '';
+  String _timeZoneId;
 
   String get companyName => _companyName;
-  String get contactEmail => _contactEmail;
-  String get contactPhone => _contactPhone;
-  String get address => _address;
-  String get licenseNumber => _licenseNumber;
+  String get companyStatus => switch (_isCompanyActive) {
+    true => 'Active',
+    false => 'Inactive',
+    null => 'Unknown',
+  };
+  bool get hasCompanyProfile => _companyName.isNotEmpty && _timeZoneId.isNotEmpty;
   String get timeZoneId => _timeZoneId;
   String get language => _language;
   String get reportFormat => _reportFormat;
@@ -45,18 +44,20 @@ class SettingsController extends ChangeNotifier {
 
   Future<bool> load() async {
     final repository = companyRepository;
-    if (repository == null) return true;
+    if (repository == null) {
+      if (!apiMode) return true;
+      _error = 'Company settings API is unavailable.';
+      notifyListeners();
+      return false;
+    }
     _isLoading = true;
     _error = null;
     notifyListeners();
     try {
       final profile = await repository.getCompanyProfile();
       _companyName = profile.name;
-      _contactEmail = profile.contactEmail ?? '';
-      _contactPhone = profile.contactPhone ?? '';
       _timeZoneId = profile.timeZoneId;
-      _address = profile.address ?? '';
-      _licenseNumber = profile.licenseNumber ?? '';
+      _isCompanyActive = profile.isActive;
       final preference = await repository.getPreferences();
       _language = preference.language;
       _reportFormat = preference.reportFormat;
@@ -75,41 +76,30 @@ class SettingsController extends ChangeNotifier {
 
   Future<bool> updateCompanyProfile({
     required String name,
-    required String contactEmail,
-    required String contactPhone,
-    String? address,
-    String? licenseNumber,
-    String? timeZoneId,
+    required String timeZoneId,
   }) async {
     final repository = companyRepository;
     if (repository == null) {
-      updateCompanyInformation(
-        companyName: name,
-        contactEmail: contactEmail,
-        contactPhone: contactPhone,
-      );
-      if (address != null) _address = address;
-      if (licenseNumber != null) _licenseNumber = licenseNumber;
-      if (timeZoneId != null) _timeZoneId = timeZoneId;
+      if (apiMode) {
+        _error = 'Company profile API is unavailable.';
+        notifyListeners();
+        return false;
+      }
+      _companyName = name;
+      _timeZoneId = timeZoneId;
+      _error = null;
       notifyListeners();
       return true;
     }
     try {
       final profile = await repository.updateCompanyProfile(
         name: name,
-        timeZoneId: timeZoneId ?? _timeZoneId,
-        contactEmail: contactEmail,
-        contactPhone: contactPhone,
-        address: address ?? (_address.isEmpty ? null : _address),
-        licenseNumber:
-            licenseNumber ?? (_licenseNumber.isEmpty ? null : _licenseNumber),
+        timeZoneId: timeZoneId,
       );
       _companyName = profile.name;
-      _contactEmail = profile.contactEmail ?? '';
-      _contactPhone = profile.contactPhone ?? '';
-      _address = profile.address ?? '';
-      _licenseNumber = profile.licenseNumber ?? '';
       _timeZoneId = profile.timeZoneId;
+      _isCompanyActive = profile.isActive;
+      _error = null;
       notifyListeners();
       return true;
     } catch (error) {
@@ -121,6 +111,11 @@ class SettingsController extends ChangeNotifier {
 
   Future<bool> updateLanguage(String value) async {
     if (companyRepository == null) {
+      if (apiMode) {
+        _error = 'Company preferences API is unavailable.';
+        notifyListeners();
+        return false;
+      }
       setLanguage(value);
       return true;
     }
@@ -129,15 +124,23 @@ class SettingsController extends ChangeNotifier {
         language: value,
       );
       _language = result.language;
+      _error = null;
       notifyListeners();
       return true;
-    } catch (_) {
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
       return false;
     }
   }
 
   Future<bool> updateReportFormat(String value) async {
     if (companyRepository == null) {
+      if (apiMode) {
+        _error = 'Company preferences API is unavailable.';
+        notifyListeners();
+        return false;
+      }
       setReportFormat(value);
       return true;
     }
@@ -146,15 +149,23 @@ class SettingsController extends ChangeNotifier {
         reportFormat: value,
       );
       _reportFormat = result.reportFormat;
+      _error = null;
       notifyListeners();
       return true;
-    } catch (_) {
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
       return false;
     }
   }
 
   Future<bool> updateEmailNotifications(bool value) async {
     if (companyRepository == null) {
+      if (apiMode) {
+        _error = 'Company preferences API is unavailable.';
+        notifyListeners();
+        return false;
+      }
       setEmailNotifications(value);
       return true;
     }
@@ -163,15 +174,23 @@ class SettingsController extends ChangeNotifier {
         emailNotifications: value,
       );
       _emailNotifications = result.emailNotifications;
+      _error = null;
       notifyListeners();
       return true;
-    } catch (_) {
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
       return false;
     }
   }
 
   Future<bool> updateTaskNotifications(bool value) async {
     if (companyRepository == null) {
+      if (apiMode) {
+        _error = 'Company preferences API is unavailable.';
+        notifyListeners();
+        return false;
+      }
       setTaskReminders(value);
       return true;
     }
@@ -180,9 +199,12 @@ class SettingsController extends ChangeNotifier {
         taskNotifications: value,
       );
       _taskReminders = result.taskNotifications;
+      _error = null;
       notifyListeners();
       return true;
-    } catch (_) {
+    } catch (error) {
+      _error = error.toString();
+      notifyListeners();
       return false;
     }
   }
@@ -237,17 +259,6 @@ class SettingsController extends ChangeNotifier {
     } catch (_) {
       return false;
     }
-  }
-
-  void updateCompanyInformation({
-    required String companyName,
-    required String contactEmail,
-    required String contactPhone,
-  }) {
-    _companyName = companyName;
-    _contactEmail = contactEmail;
-    _contactPhone = contactPhone;
-    notifyListeners();
   }
 
   void setLanguage(String value) {

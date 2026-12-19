@@ -270,32 +270,31 @@ class CompanyProfileDto {
     required this.name,
     required this.timeZoneId,
     required this.isActive,
-    this.contactEmail,
-    this.contactPhone,
-    this.address,
-    this.licenseNumber,
   });
 
   final int id;
   final String name;
   final String timeZoneId;
   final bool isActive;
-  final String? contactEmail;
-  final String? contactPhone;
-  final String? address;
-  final String? licenseNumber;
 
-  factory CompanyProfileDto.fromJson(Map<String, dynamic> json) =>
-      CompanyProfileDto(
-        id: json['id'] as int,
-        name: json['name'] as String,
-        timeZoneId: json['timeZoneId'] as String,
-        isActive: json['isActive'] as bool,
-        contactEmail: json['contactEmail'] as String?,
-        contactPhone: json['contactPhone'] as String?,
-        address: json['address'] as String?,
-        licenseNumber: json['licenseNumber'] as String?,
-      );
+  factory CompanyProfileDto.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final name = json['name'];
+    final timeZoneId = json['timeZoneId'];
+    final isActive = json['isActive'];
+    if (id is! int ||
+        name is! String ||
+        timeZoneId is! String ||
+        isActive is! bool) {
+      throw const FormatException('Invalid company profile response.');
+    }
+    return CompanyProfileDto(
+      id: id,
+      name: name,
+      timeZoneId: timeZoneId,
+      isActive: isActive,
+    );
+  }
 }
 
 class CompanyPreferenceDto {
@@ -311,13 +310,26 @@ class CompanyPreferenceDto {
   final bool emailNotifications;
   final bool taskNotifications;
 
-  factory CompanyPreferenceDto.fromJson(Map<String, dynamic> json) =>
-      CompanyPreferenceDto(
-        language: json['language'] as String? ?? 'English',
-        reportFormat: json['reportFormat'] as String? ?? 'PDF',
-        emailNotifications: json['emailNotifications'] as bool? ?? true,
-        taskNotifications: json['taskNotifications'] as bool? ?? true,
-      );
+  factory CompanyPreferenceDto.fromJson(Map<String, dynamic> json) {
+    final language = json['language'];
+    final reportFormat = json['reportFormat'];
+    final emailNotifications = json['emailNotifications'];
+    final taskNotifications = json['taskNotifications'];
+    if (language is! String ||
+        reportFormat is! String ||
+        emailNotifications is! bool ||
+        taskNotifications is! bool ||
+        !const ['English', 'Arabic', 'French'].contains(language) ||
+        !const ['PDF', 'CSV', 'Excel'].contains(reportFormat)) {
+      throw const FormatException('Invalid company preferences response.');
+    }
+    return CompanyPreferenceDto(
+      language: language,
+      reportFormat: reportFormat,
+      emailNotifications: emailNotifications,
+      taskNotifications: taskNotifications,
+    );
+  }
 }
 
 class NotificationDto {
@@ -337,15 +349,33 @@ class NotificationDto {
   final bool isRead;
   final DateTime createdAt;
 
-  factory NotificationDto.fromJson(Map<String, dynamic> json) =>
-      NotificationDto(
-        id: json['id'] as int,
-        title: json['title'] as String? ?? '',
-        message: json['message'] as String? ?? '',
-        category: json['category'] as String? ?? 'system',
-        isRead: json['isRead'] as bool? ?? false,
-        createdAt: DateTime.parse(json['createdAtUtc'] as String),
-      );
+  factory NotificationDto.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final title = json['title'];
+    final message = json['message'];
+    final category = json['category'];
+    final isRead = json['isRead'];
+    final createdAtUtc = json['createdAtUtc'];
+    if (id is! int ||
+        title is! String ||
+        message is! String ||
+        category is! String ||
+        isRead is! bool ||
+        createdAtUtc is! String) {
+      throw const FormatException('Invalid notification response.');
+    }
+    if (!const ['system', 'tasks'].contains(category.toLowerCase())) {
+      throw const FormatException('Invalid notification category.');
+    }
+    return NotificationDto(
+      id: id,
+      title: title,
+      message: message,
+      category: category,
+      isRead: isRead,
+      createdAt: DateTime.parse(createdAtUtc),
+    );
+  }
 }
 
 class NotificationPageDto {
@@ -363,20 +393,36 @@ class NotificationPageDto {
   final int pageSize;
   final int totalCount;
 
-  factory NotificationPageDto.fromJson(Map<String, dynamic> json) =>
-      NotificationPageDto(
-        items: (json['items'] as List)
-            .whereType<Map>()
-            .map(
-              (item) =>
-                  NotificationDto.fromJson(Map<String, dynamic>.from(item)),
-            )
-            .toList(growable: false),
-        unreadCount: json['unreadCount'] as int? ?? 0,
-        page: json['page'] as int? ?? 1,
-        pageSize: json['pageSize'] as int? ?? 20,
-        totalCount: json['totalCount'] as int? ?? 0,
-      );
+  factory NotificationPageDto.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'];
+    final unreadCount = json['unreadCount'];
+    final page = json['page'];
+    final pageSize = json['pageSize'];
+    final totalCount = json['totalCount'];
+    if (rawItems is! List ||
+        unreadCount is! int ||
+        page is! int ||
+        pageSize is! int ||
+        totalCount is! int) {
+      throw const FormatException('Invalid notification page response.');
+    }
+    if (rawItems.any((item) => item is! Map)) {
+      throw const FormatException('Invalid notification page items.');
+    }
+    return NotificationPageDto(
+      items: rawItems
+          .map(
+            (item) => NotificationDto.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList(growable: false),
+      unreadCount: unreadCount,
+      page: page,
+      pageSize: pageSize,
+      totalCount: totalCount,
+    );
+  }
 }
 
 class ClientDto {

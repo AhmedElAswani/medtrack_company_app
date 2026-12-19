@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medtrack_company_app/controllers/notification_controller.dart';
 import 'package:medtrack_company_app/views/widgets/company_app_shell.dart';
 
 Future<void> openNotifications(WidgetTester tester) async {
@@ -11,6 +12,16 @@ Future<void> openNotifications(WidgetTester tester) async {
 }
 
 void main() {
+  test('API mode does not fall back to demo notifications', () async {
+    final controller = NotificationController(apiMode: true);
+
+    await controller.load();
+
+    expect(controller.records, isEmpty);
+    expect(controller.error, contains('API is unavailable'));
+    controller.dispose();
+  });
+
   testWidgets('notifications filter by type and unread state', (tester) async {
     await openNotifications(tester);
 

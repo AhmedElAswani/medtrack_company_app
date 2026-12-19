@@ -109,10 +109,21 @@ class AuthRepository {
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
-  }) => _apiClient.postVoid('/api/Auth/change-password', {
-    'currentPassword': currentPassword,
-    'newPassword': newPassword,
-  });
+  }) async {
+    final session = await _apiClient.post<AuthSession>(
+      '/api/Auth/change-password',
+      {'currentPassword': currentPassword, 'newPassword': newPassword},
+      parser: (data) =>
+          AuthSession.fromJson(Map<String, dynamic>.from(data as Map)),
+    );
+    await _tokenStorage.saveSession(
+      accessToken: session.accessToken,
+      tokenType: session.tokenType,
+      expiresIn: session.expiresIn,
+      refreshToken: session.refreshToken,
+      refreshExpiresIn: session.refreshExpiresIn,
+    );
+  }
 
   Future<Map<String, dynamic>> enrollTwoFactor() async =>
       _apiClient.post<Map<String, dynamic>>(

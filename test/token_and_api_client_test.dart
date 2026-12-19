@@ -116,6 +116,46 @@ void main() {
     expect(await storage.readRefreshToken(), 'refresh');
   });
 
+  test('password change saves the replacement authenticated session', () async {
+    final adapter = QueueAdapter([
+      jsonResponse(
+        200,
+        '{"accessToken":"replacement-access","tokenType":"Bearer","expiresIn":900,"refreshToken":"replacement-refresh","refreshExpiresIn":2592000}',
+      ),
+    ]);
+    final storage = TokenStorage(storage: MemorySecureStore());
+    await storage.saveSession(
+      accessToken: 'existing-access',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+      refreshToken: 'existing-refresh',
+      refreshExpiresIn: 2592000,
+    );
+    final client = ApiClient(
+      tokenStorage: storage,
+      baseUrl: 'http://localhost',
+      dioOverride: Dio()..httpClientAdapter = adapter,
+    );
+    final repository = AuthRepository(apiClient: client, tokenStorage: storage);
+
+    await repository.changePassword(
+      currentPassword: 'current-password',
+      newPassword: 'replacement-password',
+    );
+
+    expect(adapter.requests.single.path, '/api/Auth/change-password');
+    expect(adapter.requests.single.data, {
+      'currentPassword': 'current-password',
+      'newPassword': 'replacement-password',
+    });
+    expect(
+      adapter.requests.single.headers['Authorization'],
+      'Bearer existing-access',
+    );
+    expect(await storage.readAccessToken(), 'replacement-access');
+    expect(await storage.readRefreshToken(), 'replacement-refresh');
+  });
+
   test('session restoration refreshes an expired access token', () async {
     final expiredToken = jwtForClaims({
       'sub': 'admin-1',

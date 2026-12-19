@@ -477,20 +477,9 @@ class CompanyRepository {
   Future<CompanyProfileDto> updateCompanyProfile({
     required String name,
     required String timeZoneId,
-    String? contactEmail,
-    String? contactPhone,
-    String? address,
-    String? licenseNumber,
   }) => _apiClient.put<CompanyProfileDto>(
     '/api/company-admin/company/profile',
-    {
-      'name': name,
-      'timeZoneId': timeZoneId,
-      'contactEmail': contactEmail,
-      'contactPhone': contactPhone,
-      'address': address,
-      'licenseNumber': licenseNumber,
-    },
+    {'name': name, 'timeZoneId': timeZoneId},
     parser: (data) =>
         CompanyProfileDto.fromJson(Map<String, dynamic>.from(data as Map)),
   );
